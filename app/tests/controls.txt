@@ -1,0 +1,260 @@
+# Technos Acxel-1 0.1.3: every control, page screenshots, chord levels
+wait 500
+shot splash-500ms.png
+wait 1500
+shot splash-2000ms.png
+wait 1500
+shot splash-3500ms.png
+wait 700
+expect splash_done 1
+shot page-play.png
+key 7 down
+wav single-note.wav
+wait 1500
+wavstop
+key 7 up
+wait 400
+key 7 down
+key 11 down
+key 14 down
+key 18 down
+wait 30
+expect held 4
+wav chord-4note.wav
+wait 1500
+wavstop
+expect peak_db_min -30
+key 7 up
+key 11 up
+key 14 up
+key 18 up
+wait 400
+tap EDIT
+wait 30
+expect page 1
+expect edit_mode 0
+turn K3 2
+wait 30
+expect partial 3
+turn K4 2
+wait 30
+expect amp_level 75
+shot page-edit-amplitude.png
+tap EDIT
+wait 30
+expect edit_mode 1
+turn K4 1
+wait 30
+expect ratio_int 2
+shot page-edit-integer.png
+tap EDIT
+wait 30
+expect edit_mode 2
+turn K4 2
+wait 30
+expect beat 10
+shot page-edit-beating.png
+tap EDIT
+wait 30
+expect page 0
+tap SEL
+wait 30
+expect page 2
+turn SELECT 1
+wait 30
+expect partial 4
+turn K4 -1
+wait 30
+expect amp_level 40
+shot page-sel.png
+tap SEL
+wait 30
+expect page 0
+tap ENV
+wait 30
+expect page 3
+turn K3 3
+wait 30
+expect env_bp 4
+turn K4 -2
+wait 30
+expect env_level 56
+shot page-env.png
+tap ENV
+wait 30
+expect page 0
+tap LFO
+wait 30
+expect lfo 1
+expect page 4
+turn K3 2
+wait 30
+expect lfo_rate 60
+turn K4 2
+wait 30
+expect lfo_depth 50
+key 7 down
+wav lfo-note.wav
+wait 900
+wavstop
+key 7 up
+shot page-lfo.png
+tap LFO
+wait 30
+expect lfo 0
+tap HOME
+wait 30
+expect page 0
+tap FX
+wait 30
+expect fx 1
+expect page 5
+turn K3 2
+wait 30
+expect fx_mix 45
+turn K4 2
+wait 30
+expect fx_rate 12
+key 7 down
+wav fx-chorus.wav
+wait 900
+wavstop
+key 7 up
+shot page-fx.png
+tap FX
+wait 30
+expect fx 0
+tap HOME
+wait 30
+turn ALGO 1
+wait 30
+expect page 9
+expect morph_pair 1
+expect preset 1
+turn K3 4
+wait 30
+expect morph 20
+turn K4 3
+wait 30
+expect noise 15
+key 7 down
+wav morph-noise.wav
+wait 900
+wavstop
+key 7 up
+shot page-algorithm.png
+turn K3 -4
+turn K4 -3
+wait 30
+expect morph 0
+expect noise 0
+turn ALGO -1
+wait 30
+expect morph_pair 0
+expect preset 0
+tap HOME
+wait 30
+key 7 down
+key 11 down
+key 14 down
+tap ARP
+wait 30
+expect arp 1
+expect page 6
+expect held 3
+turn K3 2
+wait 30
+expect arp_tempo 130
+turn K4 2
+wait 30
+expect arp_gate 80
+wav arp.wav
+wait 1200
+wavstop
+shot page-arp.png
+tap ARP
+wait 30
+expect arp 0
+key 7 up
+key 11 up
+key 14 up
+tap HOME
+wait 30
+midi 90 3C 64
+wait 20
+midi 80 3C 00
+midi 90 3E 64
+wait 20
+midi 80 3E 00
+midi 90 40 64
+wait 20
+midi 80 40 00
+midi 90 41 64
+wait 20
+midi 80 41 00
+midi 90 43 64
+wait 20
+midi 80 43 00
+expect seq_len 16
+tap SEQ
+wait 30
+expect seq 1
+expect page 7
+turn K3 2
+wait 30
+expect seq_tempo 130
+wav seq.wav
+wait 1200
+wavstop
+shot page-seq.png
+tap SEQ
+wait 30
+expect seq 0
+tap REC
+wait 30
+expect rec 0
+tap REC
+wait 30
+expect rec 1
+tap HOME
+wait 30
+tap GLO
+wait 30
+expect page 8
+expect glo_item 0
+turn K4 -1
+wait 30
+expect splash 0
+turn K3 1
+wait 30
+expect glo_item 1
+turn K4 -1
+wait 30
+expect brightness 2
+expect backlight 12
+turn K3 1
+wait 30
+expect glo_item 2
+turn K4 1
+wait 30
+expect midi_ch 1
+turn K3 1
+wait 30
+expect glo_item 3
+turn K4 1
+wait 30
+expect tune 5
+shot page-glo.png
+tap SAVE
+wait 30
+expect dirty 0
+reboot
+wait 300
+expect splash 0
+expect splash_done 1
+expect brightness 2
+expect backlight 12
+expect midi_ch 1
+expect tune 5
+expect preset 0
+shot after-reboot.png

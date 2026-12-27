@@ -1,0 +1,112 @@
+# Technos Acxel-1 0.1.4: GENERATE by holding SEL on the main page
+wait 4300
+expect splash_done 1
+expect page 0
+expect gen 0
+shot page-play.png
+# short tap SEL is still the partial page, no generate
+tap SEL
+wait 30
+expect page 2
+expect gen 0
+tap SEL
+wait 30
+expect page 0
+expect gen 0
+# hold SEL while a note sounds: held note takes the new sound
+key 7 down
+wav gen-held-note.wav
+wait 400
+press SEL
+wait 400
+expect gen 0
+wait 600
+expect gen 1
+expect page 0
+expect gen_seed 7703
+expect spec_sum 419
+expect env_sum 656
+wait 900
+wavstop
+expect peak_db_min -30
+expect peak_db_max -3
+release SEL
+key 7 up
+wait 1400
+shot page-gen.png
+# hold again: a different generated sound, chord stays clean
+press SEL
+wait 1000
+expect gen 1
+expect page 0
+expect gen_seed 6416
+expect spec_sum 437
+expect env_sum 520
+release SEL
+wait 1400
+shot page-gen2.png
+key 7 down
+key 11 down
+key 14 down
+key 18 down
+wav gen-chord.wav
+wait 1200
+wavstop
+expect peak_db_min -30
+expect peak_db_max -3
+key 7 up
+key 11 up
+key 14 up
+key 18 up
+wait 400
+# SAVE persists the generated sound across reboot
+tap SAVE
+wait 30
+expect dirty 0
+reboot
+wait 4300
+expect splash_done 1
+expect gen 1
+expect gen_seed 6416
+expect spec_sum 437
+expect env_sum 520
+shot page-gen-reboot.png
+key 7 down
+wav gen-after-reboot.wav
+wait 900
+wavstop
+expect peak_db_min -30
+key 7 up
+wait 300
+# hand edit on top of the generated sound also persists
+tap EDIT
+wait 30
+expect page 1
+turn K3 15
+wait 30
+expect partial 16
+turn K4 2
+wait 30
+expect spec_sum 447
+tap EDIT
+tap EDIT
+tap EDIT
+wait 30
+expect page 0
+expect gen 1
+tap SAVE
+wait 30
+expect dirty 0
+reboot
+wait 4300
+expect gen 1
+expect gen_seed 6416
+expect spec_sum 447
+# PRESET resets GENERATE to a factory sound
+turn PRESET 1
+wait 30
+expect gen 0
+expect gen_seed 0
+expect preset 1
+expect spec_sum 716
+shot page-preset-reset.png

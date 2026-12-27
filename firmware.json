@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "acxel1",
+  "name": "Technos Acxel-1",
+  "author": "Chad Mairn",
+  "license": "MPL-2.0",
+  "tagline": "draw your sound: additive resynthesis for the FM-1",
+  "description": "Additive resynthesizer: 4 voices, 32 sine partials each, editable amplitude, integer and beating spectra, envelope editor, morph pairs, LFO, chorus, arpeggiator, sequencer and GENERATE seeded random sounds. Bell, Voice Ah and Pond drop factory sounds.",
+  "tags": ["synth"],
+  "install": "https://spc-ilab.xyz/mini-acxel/",
+  "site": "https://spc-ilab.xyz/mini-acxel/",
+  "source": "https://github.com/chadmairn/technos-acxel-1",
+  "screenshot": "docs/img/screen-spectrum.png",
+  "hardware": {
+    "models": ["FM-1"],
+    "flash": ["856014", "B36014"],
+    "features": ["usb-audio-in", "usb-audio-out", "velocity", "pressure", "screen-reader", "companion"]
+  },
+  "credits": "Built on fm1-base (MPL-2.0). Inspired by the Technos Acxel, not affiliated."
+}

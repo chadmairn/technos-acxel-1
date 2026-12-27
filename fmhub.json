@@ -1,0 +1,13 @@
+{
+  "what": "Additive resynthesizer inspired by the Technos Acxel. Four voices, 32 sine partials each, drawable spectrum and envelope, morph, Color and Time. Bell, Voice Ah and Pond drop. FM-1 firmware and a native Vibe with a big touch Grapher.",
+  "displayname": "Technos Acxel-1",
+  "author": "Chad Mairn",
+  "kinds": [
+    "synth"
+  ],
+  "devices": [
+    "m-vave-fm-1"
+  ],
+  "image": "docs/hub-card.png",
+  "sounds": "Factory partial sets hand-drawn by the author. No samples, banks or recordings carried."
+}
