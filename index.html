@@ -111,6 +111,10 @@
 
       /* ---------- generate / mutate ---------- */
       .gen-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+      .gen-btn, .mut-btn {
+        touch-action: manipulation; user-select: none; -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
       .gen-btn {
         flex: 1 1 170px; min-height: 54px; padding: 10px 18px; border-radius: 10px;
         background: linear-gradient(180deg, #e82617, #a81208);
@@ -158,6 +162,19 @@
         color: var(--red-hot); border-color: var(--red-dim);
         box-shadow: inset 0 0 14px rgba(255,45,30,.14);
       }
+      .hold-btn {
+        touch-action: manipulation; user-select: none; -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 44px; padding: 8px 18px; font-size: 15px; font-weight: 800;
+        letter-spacing: .08em; border-color: var(--red-dim); color: var(--red-hot);
+      }
+      .hold-btn[aria-pressed="true"] {
+        background: linear-gradient(180deg, #e82617, #a81208); color: #fff3ef;
+        border-color: #ff6a55; box-shadow: 0 0 18px rgba(255,45,30,.45);
+      }
+      .panic-btn { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+      .hold-status { font-size: 13px; color: var(--ink-dim); }
+      .hold-status.on { color: var(--red-hot); font-weight: 700; }
 
       /* ---------- sliders ---------- */
       .ctl { padding: 9px 0 11px; border-bottom: 1px solid #33100c; }
@@ -357,6 +374,21 @@
       }
       .midi-btn:hover { border-color: var(--red); color: #ffd9cf; }
       .midi-btn.connected { border-color: var(--red); color: #ffd9cf; }
+      .midi-out-label {
+        display: flex; align-items: center; gap: 8px;
+        font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ink-dim);
+      }
+      .midi-out-select {
+        min-height: 46px; max-width: 240px; padding: 8px 10px; border-radius: 10px;
+        background: #170505; border: 1px solid var(--edge-soft); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 600; letter-spacing: normal;
+      }
+      .midi-out-select:hover { border-color: var(--edge); }
+      .fm1-only {
+        display: flex; align-items: center; gap: 8px; min-height: 46px;
+        font-size: 14px; font-weight: 600; color: var(--ink-dim); cursor: pointer;
+      }
+      .fm1-only input { width: 20px; height: 20px; margin: 0; accent-color: var(--red); cursor: pointer; }
       .midi-status { flex: 1 1 260px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
       .midi-status strong { color: var(--red-hot); font-weight: 600; }
 
@@ -394,7 +426,8 @@
             <span class="panel-title">Grapher · Spectrum</span>
             <span class="panel-note">Drag to draw partial levels</span>
             <span class="spacer"></span>
-            <button class="small-btn" id="auditionBtn" aria-pressed="true" title="Sound a note while you draw">Hear drawing</button>
+            <button class="small-btn hold-btn" id="holdBtnGrapher" aria-pressed="false" title="Latch the last chord so it rings hands-free while you draw">HOLD</button>
+            <button class="small-btn" id="auditionBtn" aria-pressed="true" title="Sound a drone note while you draw, when nothing else is ringing">Hear drawing (drone)</button>
             <button class="small-btn" id="slopeBtn">Slope</button>
             <button class="small-btn" id="clearBtn">Clear</button>
           </div>
@@ -502,37 +535,49 @@
       <section class="panel" aria-label="Keyboard">
         <div class="panel-head">
           <span class="panel-title">Keys</span>
-          <span class="panel-note">Polyphonic, slide across keys to gliss</span>
+          <span class="panel-note">Polyphonic, slide across keys to gliss. Play a chord, tap HOLD, let go and draw.</span>
           <span class="spacer"></span>
-          <button class="small-btn" id="holdBtn" aria-pressed="false" title="Notes ring on until you switch hold off">Hold</button>
+          <span class="hold-status" id="holdStatus">HOLD off</span>
+          <button class="small-btn hold-btn" id="holdBtn" aria-pressed="false" title="Latch the last chord so it rings hands-free while you draw. Tap again to release.">HOLD</button>
+          <button class="small-btn panic-btn" id="panicBtn" title="Silence everything now">PANIC</button>
           <button class="small-btn" id="octDown" aria-label="Octave down">Oct −</button>
           <span class="octave-readout" id="octaveReadout"></span>
           <button class="small-btn" id="octUp" aria-label="Octave up">Oct +</button>
         </div>
         <div class="keys" id="keys"></div>
         <div class="midi-row">
-          <button class="midi-btn" id="midiBtn">Connect MIDI controller</button>
-          <p class="midi-status" id="midiStatus">Play it from your <strong>KeyStep</strong> or the
-            <strong>FM-1</strong>: plug the controller into a computer by USB (the FM-1 can also pair
-            over Bluetooth MIDI), open this page in Chrome or Edge, tap Connect, and play. No Wi-Fi
-            involved, the notes travel over the cable or Bluetooth straight into this page.</p>
+          <button class="midi-btn" id="midiBtn">Connect MIDI</button>
+          <label class="midi-out-label" for="midiOutSelect">MIDI OUTPUT
+            <select class="midi-out-select" id="midiOutSelect" aria-label="MIDI output, choose the FM-1">
+              <option value="">No MIDI output</option>
+            </select>
+          </label>
+          <label class="fm1-only"><input type="checkbox" id="fm1Only" checked /> FM-1 sound only</label>
+          <p class="midi-status" id="midiStatus">To hear the <strong>FM-1</strong> instead of this page:
+            plug the FM-1 into this computer by USB (or pair it over Bluetooth MIDI), open this page
+            in Chrome or Edge, tap Connect MIDI, and choose the FM-1 under <strong>MIDI output</strong>.
+            Then start a sequence on the FM-1 and draw here in Chrome. The sound comes from the FM-1,
+            and it follows your drawing. <strong>FM-1 sound only</strong> keeps this page muted while
+            an output is chosen. A KeyStep or the FM-1 can still play this page over MIDI input.</p>
         </div>
       </section>
 
       <p class="foot">
         <b>Play:</b> computer keys <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> <kbd>E</kbd> <kbd>D</kbd> <kbd>F</kbd>
         <kbd>T</kbd> <kbd>G</kbd> <kbd>Y</kbd> <kbd>H</kbd> <kbd>U</kbd> <kbd>J</kbd> <kbd>K</kbd>,
-        <kbd>Z</kbd>/<kbd>X</kbd> shift octave. Hold a chord, then draw on the Grapher with the other hand:
+        <kbd>Z</kbd>/<kbd>X</kbd> shift octave. Play a chord, tap <b>HOLD</b>, let go, then draw on the Grapher hands-free (or hold a chord and draw with the other hand):
         the sounding partials follow your finger. Higher partials always decay faster than low ones, the way
         real strings, bells, and voices behave. <b>Morph:</b> capture any spectrum (a preset, or your own drawing)
         as A and B, then slide between them. Factory sounds are hand-drawn partial sketches. Your own
         GENERATE draws a fresh musical spectrum and envelope at random, MUTATE nudges the current sound sideways, and held notes follow both. WAV files go in the "Add a WAV file" dropdown: the analyzer turns a recording into 32 partials and an
         envelope right in the browser, best on a single note or voice, chords will smear. The two sample
         buttons there load 4-second excerpts from Music Box Pond and Calm Weather, Brain and FM, the
-        AI Concert Venue songs, through that same analyzer. <b>MIDI:</b> a KeyStep or the FM-1 plays this
-        page over USB MIDI (FM-1 also over Bluetooth MIDI) in Chrome or Edge on a computer, via the
-        Connect MIDI controller button above; Safari on iPad has no Web MIDI, so there the touch keys
-        are the instrument. Inspired by the
+        AI Concert Venue songs, through that same analyzer. <b>MIDI:</b> in Chrome or Edge on a
+        computer, tap Connect MIDI above. A KeyStep or the FM-1 can play this page over USB MIDI
+        (FM-1 also over Bluetooth MIDI), and choosing the FM-1 under MIDI output sends your drawing,
+        sliders, GENERATE, MUTATE and HOLD to the FM-1, so you draw in Chrome and the sound comes
+        from the FM-1 while its sequence plays. Safari on iPad has no Web MIDI, so there the touch
+        keys are the instrument. Inspired by the
         Technos Acxel resynthesizer of 1987, not affiliated. Nothing flashed, this is the browser emulator step.
       </p>
     </main>
@@ -677,11 +722,48 @@
       state.morphA = { spectrum: PRESETS[0].spectrum.slice(), ratios: PRESETS[0].ratios.slice(), label: "Bell" };
       state.morphB = { spectrum: PRESETS[1].spectrum.slice(), ratios: PRESETS[1].ratios.slice(), label: "Voice Ah" };
 
+      /* Audible parameters chase the displayed state over about 120 ms.
+         GENERATE, MUTATE, presets, morph and drawing therefore crossfade
+         instead of zippering or clicking while notes ring. The Grapher
+         itself still shows the target instantly. */
+      var smooth = {
+        spectrum: state.spectrum.slice(), ratios: state.ratios.slice(),
+        envelope: state.envelope.slice(), duration: state.duration,
+        partialDecay: state.partialDecay, noise: state.noise,
+        noiseHz: state.noiseHz, noiseDecay: state.noiseDecay,
+        vibrato: state.vibrato, pitchStart: state.pitchStart, pitchEnd: state.pitchEnd
+      };
+      var ratiosMoving = false;
+      function smoothParams(dt) {
+        var a = 1 - Math.exp(-dt / 0.04);       /* ~120 ms settle */
+        var aHigh = 1 - Math.exp(-dt / 0.14);   /* high partials glide slowest: no hiss step */
+        var aNoise = 1 - Math.exp(-dt / 0.18);  /* noise residual crossfades longest */
+        var i, d;
+        for (i = 0; i < PARTIALS; i++) {
+          smooth.spectrum[i] += (state.spectrum[i] - smooth.spectrum[i]) * (i > 15 ? aHigh : a);
+          d = Math.log(state.ratios[i]) - Math.log(smooth.ratios[i]);
+          if (Math.abs(d) > 0.0004) ratiosMoving = true;
+          smooth.ratios[i] = Math.exp(Math.log(smooth.ratios[i]) + d * a);
+        }
+        for (i = 0; i < BREAKPOINTS; i++) {
+          smooth.envelope[i] += (state.envelope[i] - smooth.envelope[i]) * a;
+        }
+        smooth.duration += (state.duration - smooth.duration) * a;
+        smooth.partialDecay += (state.partialDecay - smooth.partialDecay) * a;
+        smooth.noise += (Math.min(state.noise, 0.22) - smooth.noise) * aNoise;
+        smooth.noiseHz = Math.exp(Math.log(smooth.noiseHz) +
+          (Math.log(state.noiseHz) - Math.log(smooth.noiseHz)) * aNoise);
+        smooth.noiseDecay += (state.noiseDecay - smooth.noiseDecay) * a;
+        smooth.vibrato += (state.vibrato - smooth.vibrato) * a;
+        smooth.pitchStart += (state.pitchStart - smooth.pitchStart) * a;
+        smooth.pitchEnd += (state.pitchEnd - smooth.pitchEnd) * a;
+      }
+
       /* ---------------- audio ---------------- */
-      var ctx = null, master = null, noiseBuffer = null;
+      var ctx = null, master = null, muteGain = null, synthBus = null, noiseBuffer = null;
       var voices = {};       /* midi -> voice */
       var voiceList = [];
-      var MAX_VOICES = 10;
+      var MAX_VOICES = 6;  /* glissando tails steal oldest, faded */
 
       function ensureAudio() {
         if (ctx) {
@@ -695,23 +777,38 @@
         }
         ctx = new AC();
         var comp = ctx.createDynamicsCompressor();
-        comp.threshold.value = -16; comp.ratio.value = 6;
-        comp.attack.value = 0.004; comp.release.value = 0.24;
-        comp.connect(ctx.destination);
+        /* Gentle glue only: the old -16 dB / 6:1 / 4 ms setting pumped
+           on chords and lifted hiss between partials (GEN-9734). */
+        comp.threshold.value = -20; comp.knee.value = 24; comp.ratio.value = 3;
+        comp.attack.value = 0.012; comp.release.value = 0.3;
+        /* Final mute gate: EVERY page sound path (synth voices, audition
+           drone, reverb tail, WAV original and resynthesis, GENERATE
+           audition note) reaches the speakers only through muteGain, so
+           FM-1 sound only can silence the page completely. */
+        muteGain = ctx.createGain();
+        muteGain.gain.value = fm1SoundOnlyActive() ? 0 : 1;
+        comp.connect(muteGain);
+        muteGain.connect(ctx.destination);
         master = ctx.createGain();
-        master.gain.value = document.getElementById("volume").value / 100 * 0.9;
+        master.gain.value = fm1SoundOnlyActive() ? 0 :
+          document.getElementById("volume").value / 100 * 0.62;
         master.connect(comp);
+        /* Synth-only lowpass: tames partials that turn harsh on a small
+           iPad speaker without dulling Hear-original WAV playback. */
+        synthBus = ctx.createBiquadFilter();
+        synthBus.type = "lowpass"; synthBus.frequency.value = 10500; synthBus.Q.value = 0.4;
+        synthBus.connect(master);
         /* gentle generated room, fixed and subtle */
         var verb = ctx.createConvolver();
-        var len = Math.floor(ctx.sampleRate * 1.9);
+        var len = Math.floor(ctx.sampleRate * 1.4);
         var impulse = ctx.createBuffer(2, len, ctx.sampleRate);
         for (var ch = 0; ch < 2; ch++) {
           var data = impulse.getChannelData(ch);
-          for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+          for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.4);
         }
         verb.buffer = impulse;
-        var wet = ctx.createGain(); wet.gain.value = 0.14;
-        master.connect(verb); verb.connect(wet); wet.connect(comp);
+        var wet = ctx.createGain(); wet.gain.value = 0.09;
+        synthBus.connect(verb); verb.connect(wet); wet.connect(master); /* wet through master, never bypassing the mute */
         /* shared white noise for the residual */
         noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
         var nd = noiseBuffer.getChannelData(0);
@@ -723,13 +820,25 @@
 
       function midiFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
 
-      function noteOn(midi, velocity) {
-        if (!ensureAudio()) return;
+      var userNotes = {};      /* midi -> true, notes the player is holding */
+      var lastChord = [];      /* last chord played, for HOLD latch */
+      function noteOn(midi, velocity, source) {
+        if (!ensureAudio()) return null;
         if (voices[midi]) stopVoice(voices[midi], true);
-        if (voiceList.length >= MAX_VOICES) stopVoice(voiceList[0], true);
+        while (voiceList.length >= MAX_VOICES) {
+          var victim = null;
+          for (var vi = 0; vi < voiceList.length; vi++) {
+            if (voiceList[vi].releasing) { victim = voiceList[vi]; break; }
+          }
+          stopVoice(victim || voiceList[0], true);
+        }
         var f0 = midiFreq(midi);
-        var voiceGain = ctx.createGain(); voiceGain.gain.value = 1;
-        voiceGain.connect(master);
+        var voiceGain = ctx.createGain();
+        /* Always fade in: no oscillator or noise click, even when a
+           glissando or MIDI run fires notes a few milliseconds apart. */
+        voiceGain.gain.setValueAtTime(0, ctx.currentTime);
+        voiceGain.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.016);
+        voiceGain.connect(synthBus);
         var oscs = [], gains = [];
         for (var i = 0; i < PARTIALS; i++) {
           var freq = f0 * state.ratios[i] * state.pitchStart;
@@ -744,44 +853,87 @@
         noiseSrc.playbackRate.value = 0.9 + Math.random() * 0.2;
         var noiseFilter = ctx.createBiquadFilter();
         noiseFilter.type = "bandpass";
-        noiseFilter.frequency.value = Math.min(9000, state.noiseHz * Math.sqrt(f0 / 261.6));
+        noiseFilter.frequency.value = Math.min(4200, state.noiseHz * Math.sqrt(f0 / 261.6));
         noiseFilter.Q.value = state.noiseQ;
         var noiseGain = ctx.createGain(); noiseGain.gain.value = 0;
         noiseSrc.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(voiceGain);
         noiseSrc.start();
         var voice = {
-          midi: midi, f0: f0, oscs: oscs, gains: gains, voiceGain: voiceGain,
+          midi: midi, f0: f0, glideF0: f0, oscs: oscs, gains: gains, voiceGain: voiceGain,
           noiseSrc: noiseSrc, noiseGain: noiseGain, noiseFilter: noiseFilter,
           velocity: velocity || 0.9, progress: 0, age: 0,
-          releasing: false, releaseFactor: 1, done: false,
+          releasing: false, releaseFactor: 1, noiseReleaseFactor: 1, releaseAge: 0, glissed: false, done: false,
+          latched: !!(state.hold && source !== "audition"),
+          source: source || "user",
           lastPitchFactor: state.pitchStart, born: performance.now()
         };
         voices[midi] = voice;
         voiceList.push(voice);
+        if (source !== "midi") sendMidiNoteOn(midi, velocity);
+        if (source !== "audition") {
+          userNotes[midi] = true;
+          var chord = Object.keys(userNotes).map(Number);
+          if (chord.length) lastChord = chord;
+        }
         markKey(midi, true);
+        return voice;
+      }
+
+      /* Glissando: one finger keeps one voice and retunes it, instead of
+         spawning a fresh 32-oscillator voice plus noise burst per key.
+         The envelope re-articulates gently, partial gains stay smoothed
+         in tick(), and pitch glides over about 20 ms. */
+      function retuneVoice(v, midi, velocity) {
+        if (!v || v.done) return noteOn(midi, velocity);
+        if (voices[midi] && voices[midi] !== v) stopVoice(voices[midi], true);
+        if (v.source !== "midi") { sendMidiNoteOff(v.midi); }
+        if (voices[v.midi] === v) delete voices[v.midi];
+        delete userNotes[v.midi];
+        markKey(v.midi, false);
+        v.midi = midi;
+        v.f0 = midiFreq(midi);
+        v.velocity = velocity || v.velocity;
+        v.releasing = false;
+        v.releaseFactor = 1;
+        v.noiseReleaseFactor = 1;
+        v.releaseAge = 0;
+        v.glissed = true;
+        v.progress = Math.min(v.progress, 0.1);
+        voices[midi] = v;
+        if (v.source !== "midi") sendMidiNoteOn(midi, velocity || v.velocity);
+        userNotes[midi] = true;
+        lastChord = Object.keys(userNotes).map(Number);
+        markKey(midi, true);
+        return v;
       }
 
       function noteOff(midi) {
         var v = voices[midi];
+        delete userNotes[midi];
+        if (!v) { markKey(midi, false); return; }
+        if (state.hold && v.latched) { markKey(midi, true); return; }
         markKey(midi, false);
-        if (!v) return;
-        if (state.hold) return;
+        if (v.source !== "midi") sendMidiNoteOff(midi);
         v.releasing = true;
       }
 
       function stopVoice(v, immediate) {
         if (v.done) return;
         v.done = true;
+        if (v.source !== "midi") sendMidiNoteOff(v.midi);
         var t = ctx ? ctx.currentTime : 0;
+        var fade = immediate ? 0.04 : 0.1;
         try {
-          v.voiceGain.gain.cancelScheduledValues(t);
-          v.voiceGain.gain.setTargetAtTime(0, t, immediate ? 0.01 : 0.03);
+          var gp = v.voiceGain.gain;
+          if (gp.cancelAndHoldAtTime) gp.cancelAndHoldAtTime(t);
+          else { gp.cancelScheduledValues(t); gp.setValueAtTime(gp.value, t); }
+          gp.linearRampToValueAtTime(0, t + fade);
         } catch (e) {}
         var oscs = v.oscs, noiseSrc = v.noiseSrc;
         setTimeout(function () {
           oscs.forEach(function (o) { if (o) { try { o.stop(); } catch (e) {} } });
           try { noiseSrc.stop(); } catch (e) {}
-        }, immediate ? 80 : 220);
+        }, Math.round(fade * 1000) + 40);
         if (voices[v.midi] === v) delete voices[v.midi];
         var idx = voiceList.indexOf(v);
         if (idx >= 0) voiceList.splice(idx, 1);
@@ -789,7 +941,7 @@
       }
 
       function envAt(progress) {
-        var e = state.envelope;
+        var e = smooth.envelope;
         if (progress >= 1) return e[BREAKPOINTS - 1];
         var pos = progress * (BREAKPOINTS - 1);
         var i = Math.floor(pos), frac = pos - i;
@@ -809,57 +961,97 @@
         lastTick = now;
         for (var i = 0; i < PARTIALS; i++) displayLevels[i] *= 0.82;
 
+        ratiosMoving = false;
+        smoothParams(dt);
         if (ctx && voiceList.length) {
-          var duration = Math.max(0.05, state.duration * state.timeStretch);
+          var duration = Math.max(0.05, smooth.duration * state.timeStretch);
           /* normalization so bright drawings and chords stay civil */
           var power = 0;
           for (var p = 0; p < PARTIALS; p++) {
-            var a = state.spectrum[p] * tiltAt(p);
+            var a = smooth.spectrum[p] * tiltAt(p);
             power += a * a;
           }
           var norm = 0.85 / Math.sqrt(power + 0.45);
+          /* Polyphony scaling: a glissando tail stack or a chord must not
+             sum into the compressor and turn to grit. One note unchanged. */
+          var activeVoices = voiceList.length;
+          var polyScale = 1 / Math.sqrt(Math.max(1, activeVoices * 0.75));
+          var noiseScale = 1 / Math.max(1, activeVoices);
           var t = ctx.currentTime;
 
           voiceList.slice().forEach(function (v) {
             v.age += dt;
-            if (v.progress < 1) v.progress = Math.min(1, v.progress + dt / duration);
+            if (!v.releasing && v.progress < 1) v.progress = Math.min(1, v.progress + dt / duration);
+            /* HOLD latch: park the envelope journey mid-way so the chord
+               keeps ringing hands-free instead of decaying to silence.
+               Drawing the envelope or spectrum is heard at once. */
+            if (v.latched && state.hold && v.progress > 0.45) v.progress = 0.45;
             if (v.releasing) {
-              v.releaseFactor *= Math.exp(-dt / Math.max(0.02, state.release * 0.45));
-              if (v.releaseFactor < 0.0015) { stopVoice(v); return; }
+              /* Clean release: glissando voices release fast regardless of
+                 age (retune keeps age, which used to give a long hissy
+                 tail). Noise dies first, in about 40 ms, well before the
+                 tone, so no residual hiss lingers after the finger lifts. */
+              v.releaseAge += dt;
+              var relTau = (v.glissed || v.age < 0.2) ? 0.045 :
+                Math.min(0.09, Math.max(0.04, state.release * 0.35));
+              v.releaseFactor *= Math.exp(-dt / relTau);
+              v.noiseReleaseFactor *= Math.exp(-dt / 0.02);
+              if (v.releaseFactor < 0.002) { stopVoice(v); return; }
             }
             var env = envAt(v.progress);
-            if (v.progress >= 1 && env < 0.012 && !v.releasing) { stopVoice(v); return; }
-            var attack = Math.min(1, v.age / 0.006);
-            var level = env * v.releaseFactor * attack * v.velocity * norm;
-            var pitchFactor = state.pitchStart + (state.pitchEnd - state.pitchStart) *
+            if (v.progress >= 1 && env < 0.012 && !v.releasing && !(v.latched && state.hold)) { stopVoice(v); return; }
+            var attackRaw = Math.min(1, v.age / 0.02);
+            var attack = attackRaw * attackRaw * (3 - 2 * attackRaw);
+            var level = env * v.releaseFactor * attack * v.velocity * norm * polyScale;
+            var pitchFactor = smooth.pitchStart + (smooth.pitchEnd - smooth.pitchStart) *
               Math.min(1, v.progress * 1.6);
-            var pitchMoved = Math.abs(pitchFactor - v.lastPitchFactor) > 0.0005;
-            var vib = state.vibrato * Math.min(1, Math.max(0, (v.age - 0.35) / 0.8)) *
+            v.glideF0 += (v.f0 - v.glideF0) * (1 - Math.exp(-dt / 0.018));
+            var gliding = Math.abs(v.glideF0 - v.f0) > v.f0 * 0.0005;
+            var pitchMoved = Math.abs(pitchFactor - v.lastPitchFactor) > 0.0005 || gliding || ratiosMoving;
+            var vib = smooth.vibrato * Math.min(1, Math.max(0, (v.age - 0.35) / 0.8)) *
               Math.sin(2 * Math.PI * 5.2 * v.age);
             for (var i2 = 0; i2 < PARTIALS; i2++) {
               if (!v.gains[i2]) continue;
-              var decay = Math.exp(-state.partialDecay * Math.pow(i2 / (PARTIALS - 1), 1.25) * v.progress * 2.2);
-              var g = level * state.spectrum[i2] * tiltAt(i2) * decay;
-              v.gains[i2].gain.setTargetAtTime(Math.min(0.9, g), t, 0.028);
+              var decay = Math.exp(-smooth.partialDecay * Math.pow(i2 / (PARTIALS - 1), 1.25) * v.progress * 2.2);
+              /* On release high partials die much faster than low ones,
+                 like a real string or bell, instead of ringing on as a
+                 thin hissy partial after the note ends. */
+              if (v.releasing) decay *= Math.exp(-18 * v.releaseAge * Math.pow(i2 / (PARTIALS - 1), 1.5));
+              /* Bandlimit by actual partial frequency for this voice:
+                 inharmonic ratios can push partial 32 past 25 kHz at
+                 chord pitches, where it aliases or sits stale above
+                 Nyquist, and 8-14 kHz partials read as hiss on an
+                 iPad speaker. Shelf from 6 kHz, fade 10-14 kHz,
+                 silence above 14 kHz. */
+              var pfreq = v.glideF0 * smooth.ratios[i2] * pitchFactor;
+              var band = pfreq >= 14000 ? 0 :
+                (pfreq > 6000 ? Math.pow(6000 / pfreq, 0.85) : 1) *
+                (pfreq > 10000 ? Math.pow((14000 - pfreq) / 4000, 1.5) : 1);
+              var g = level * smooth.spectrum[i2] * tiltAt(i2) * decay * band;
+              v.gains[i2].gain.setTargetAtTime(Math.min(0.9, g), t, 0.035);
               if (g > displayLevels[i2]) displayLevels[i2] = Math.min(1, g * 2.4);
               if (pitchMoved && v.oscs[i2]) {
-                var f = v.f0 * state.ratios[i2] * pitchFactor;
-                if (f < ctx.sampleRate * 0.46) v.oscs[i2].frequency.setTargetAtTime(f, t, 0.03);
+                var f = v.glideF0 * smooth.ratios[i2] * pitchFactor;
+                if (f < 14000) v.oscs[i2].frequency.setTargetAtTime(f, t, 0.03);
               }
-              if ((state.vibrato > 0 || midiBendCents !== 0) && v.oscs[i2]) {
+              if ((smooth.vibrato > 0.01 || midiBendCents !== 0) && v.oscs[i2]) {
                 v.oscs[i2].detune.value = vib + midiBendCents;
               }
             }
             v.lastPitchFactor = pitchFactor;
-            var noiseEnv = env * Math.exp(-state.noiseDecay * v.progress);
+            var noiseEnv = env * Math.exp(-smooth.noiseDecay * v.progress);
+            /* Residual capped per voice: MUTATE can never spike the noise. */
             v.noiseGain.gain.setTargetAtTime(
-              state.noise * 0.5 * noiseEnv * v.releaseFactor * attack * v.velocity, t, 0.03);
+              Math.min(0.02, smooth.noise * 0.25 * noiseEnv * v.releaseFactor *
+                (v.releasing ? v.noiseReleaseFactor : 1) *
+                attack * v.velocity * noiseScale), t, v.releasing ? 0.015 : 0.14);
             v.noiseFilter.frequency.setTargetAtTime(
-              Math.min(9000, state.noiseHz * Math.sqrt(v.f0 / 261.6)), t, 0.05);
+              Math.min(4200, smooth.noiseHz * Math.sqrt(v.f0 / 261.6)), t, 0.14);
           });
           /* audition retrigger while drawing long envelopes that ring out */
-          if (auditionMidi !== null && !voices[auditionMidi] && drawingPointer !== null) {
-            noteOn(auditionMidi, 0.75);
+          if (auditionMidi !== null && auditionOwned && !voices[auditionMidi] &&
+              Object.keys(drawingPointers).length) {
+            noteOn(auditionMidi, 0.87, "audition");
           }
         }
         drawSpectrum();
@@ -981,15 +1173,27 @@
       }
 
       /* ---------------- drawing interaction ---------------- */
-      var drawingPointer = null, auditionMidi = null;
+      /* Multitouch drawing: every finger is tracked by its own id, so a
+         second finger can draw spectrum bars or the envelope while other
+         fingers hold keys. Touch input is handled with touch events
+         (changedTouches, per identifier) because iPad Safari pointer
+         capture on the keys can starve a second pointer on the canvas;
+         mouse and pen use pointer events. Draw surfaces already have
+         touch-action: none in CSS, and touch handlers preventDefault so
+         the page never scrolls or zooms mid-draw. */
+      var drawingPointers = {};   /* "canvasId:id" -> true */
+      var auditionMidi = null, auditionOwned = false;
       function startAudition() {
-        if (!state.audition) return;
+        if (!state.audition || state.hold) return;
         if (voiceList.length) return;
         auditionMidi = state.baseMidi;
-        noteOn(auditionMidi, 0.75);
+        auditionOwned = true;
+        noteOn(auditionMidi, 0.87, "audition");
       }
       function stopAudition() {
-        if (auditionMidi !== null) { noteOff(auditionMidi); auditionMidi = null; }
+        if (Object.keys(drawingPointers).length) return;
+        if (auditionOwned && auditionMidi !== null) noteOff(auditionMidi);
+        auditionMidi = null; auditionOwned = false;
       }
       function markCustom(desc) {
         state.presetName = "Custom";
@@ -1011,6 +1215,7 @@
           }
         }
         state.spectrum[col] = value;
+        sendSpectrumToMidi(false);
         return { col: col, value: value };
       }
       function paintEnvelope(canvas, clientX, clientY, last) {
@@ -1028,30 +1233,67 @@
           }
         }
         state.envelope[idx] = value;
+        sendEnvelopeToMidi(false);
         return { idx: idx, value: value };
       }
       function bindDrawing(canvas, painter, onFirstPaint) {
-        var last = null;
-        canvas.addEventListener("pointerdown", function (e) {
-          e.preventDefault();
+        var active = {};   /* pointer/touch id -> last painted point */
+        function begin(id, x, y) {
+          if (id in active) return;
           ensureAudio();
-          canvas.setPointerCapture(e.pointerId);
-          drawingPointer = e.pointerId;
-          last = painter(canvas, e.clientX, e.clientY, null);
+          active[id] = painter(canvas, x, y, null);
+          drawingPointers[canvas.id + ":" + id] = true;
           onFirstPaint();
           startAudition();
-        });
-        canvas.addEventListener("pointermove", function (e) {
-          if (drawingPointer !== e.pointerId) return;
-          last = painter(canvas, e.clientX, e.clientY, last);
-        });
-        function end(e) {
-          if (drawingPointer !== e.pointerId) return;
-          drawingPointer = null; last = null;
+        }
+        function move(id, x, y) {
+          if (!(id in active)) return;
+          active[id] = painter(canvas, x, y, active[id]);
+        }
+        function end(id) {
+          if (!(id in active)) return;
+          delete active[id];
+          delete drawingPointers[canvas.id + ":" + id];
           stopAudition();
         }
-        canvas.addEventListener("pointerup", end);
-        canvas.addEventListener("pointercancel", end);
+        canvas.addEventListener("pointerdown", function (e) {
+          if (e.pointerType === "touch") return;  /* touch events below */
+          e.preventDefault();
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+          begin("p" + e.pointerId, e.clientX, e.clientY);
+        });
+        canvas.addEventListener("pointermove", function (e) {
+          if (e.pointerType === "touch") return;
+          move("p" + e.pointerId, e.clientX, e.clientY);
+        });
+        function pointerEnd(e) {
+          if (e.pointerType === "touch") return;
+          end("p" + e.pointerId);
+        }
+        canvas.addEventListener("pointerup", pointerEnd);
+        canvas.addEventListener("pointercancel", pointerEnd);
+        canvas.addEventListener("touchstart", function (e) {
+          e.preventDefault();
+          for (var i = 0; i < e.changedTouches.length; i++) {
+            var t = e.changedTouches[i];
+            begin("t" + t.identifier, t.clientX, t.clientY);
+          }
+        }, { passive: false });
+        canvas.addEventListener("touchmove", function (e) {
+          e.preventDefault();
+          for (var i = 0; i < e.changedTouches.length; i++) {
+            var t = e.changedTouches[i];
+            move("t" + t.identifier, t.clientX, t.clientY);
+          }
+        }, { passive: false });
+        function touchEnd(e) {
+          e.preventDefault();
+          for (var i = 0; i < e.changedTouches.length; i++) {
+            end("t" + e.changedTouches[i].identifier);
+          }
+        }
+        canvas.addEventListener("touchend", touchEnd, { passive: false });
+        canvas.addEventListener("touchcancel", touchEnd, { passive: false });
       }
       bindDrawing(specCanvas, paintSpectrum, function () {
         markCustom("<strong>Your drawing.</strong> The spectrum you hear is the one on the grid. Capture it as morph A or B, or keep drawing while a chord rings.");
@@ -1088,19 +1330,22 @@
         });
         document.getElementById("presetDesc").innerHTML = preset.desc;
         refreshReadouts();
+        sendFullStateToMidi(true);
         /* a short hello note so the preset speaks on selection */
-        noteOn(state.baseMidi, 0.8);
+        noteOn(state.baseMidi, 0.87, "audition");
         setTimeout(function () { if (auditionMidi !== state.baseMidi) noteOff(state.baseMidi); }, 650);
       }
 
       document.getElementById("clearBtn").addEventListener("click", function () {
         state.spectrum = new Array(PARTIALS).fill(0);
         state.spectrum[0] = 0.9;
+        sendSpectrumToMidi(true);
         markCustom("<strong>Cleared to the fundamental.</strong> One sine wave. Draw partials back in and hear timbre being born.");
       });
       document.getElementById("slopeBtn").addEventListener("click", function () {
         state.spectrum = slopeSpectrum(1, 0.01);
         state.ratios = harmonicRatios();
+        sendSpectrumToMidi(true);
         markCustom("<strong>Harmonic slope.</strong> Partials at 1, 1/2, 1/3, 1/4 and so on, the raw material of a sawtooth. Carve it.");
       });
       /* ---------------- generate / mutate ---------------- */
@@ -1149,17 +1394,20 @@
           v *= 0.75 + rng() * 0.5;                   /* hand-drawn wobble */
           spec.push(v);
         }
-        var noise = 0.03 + rng() * 0.14, noiseHz = 900 + rng() * 2600;
+        var noise = 0.01 + rng() * 0.04, noiseHz = 800 + rng() * 1800; /* GENERATE hiss ceiling matches MUTATE */
         var vibrato = 0, partialDecay = 0.15 + rng() * 0.7;
         if (roll < 0.22) {
           family = "inharmonic bell-ish";
-          var stretch = 0.0004 + rng() * 0.0022;
+          var stretch = 0.0003 + rng() * 0.0012;
           ratios = ratios.map(function (r, j) {
             var n = j + 1;
-            return n * Math.sqrt(1 + stretch * n * n) * (j === 0 ? 1 : 1 + (rng() - 0.5) * 0.01);
+            /* Cap ratio growth: uncapped, partial 32 reached ratio 61
+               and 26-32 kHz at chord pitches (GEN-9734). */
+            return Math.min(n * 1.28, n * Math.sqrt(1 + stretch * n * n)) *
+              (j === 0 ? 1 : 1 + (rng() - 0.5) * 0.01);
           });
           spec[0] = Math.max(spec[0], 0.55); spec[1] = Math.max(spec[1], 0.8);
-          partialDecay = 0.9 + rng() * 1.2; noise = 0.02 + rng() * 0.06; noiseHz = 2400 + rng() * 1800;
+          partialDecay = 1.1 + rng() * 1.2; noise = 0.003 + rng() * 0.012; noiseHz = 900 + rng() * 700;
         } else if (roll < 0.42) {
           family = "hollow, odd partials forward";
           for (i = 0; i < PARTIALS; i++) if (i % 2 === 1) spec[i] *= 0.12 + rng() * 0.25;
@@ -1170,13 +1418,47 @@
           spec[0] = 1; partialDecay = 1.4 + rng() * 1.2;
         } else if (roll < 0.8) {
           family = "formant, voice-like";
-          vibrato = 10 + rng() * 16; noise = 0.1 + rng() * 0.16; noiseHz = 800 + rng() * 900;
+          vibrato = 10 + rng() * 16; noise = 0.04 + rng() * 0.05; noiseHz = 700 + rng() * 700;
         } else {
           family = "bright harmonic";
-          for (i = 0; i < PARTIALS; i++) spec[i] *= 0.6 + 0.7 * Math.min(1, i / 10);
-          partialDecay = 0.1 + rng() * 0.4;
+          for (i = 0; i < PARTIALS; i++) spec[i] *= 0.6 + 0.45 * Math.min(1, i / 10);
+          /* Bright must not mean hissy (GEN-7186): little residual,
+             highs decay sooner instead of ringing through a chord. */
+          partialDecay = 0.55 + rng() * 0.45;
+          noise = 0.004 + rng() * 0.01; noiseHz = 900 + rng() * 900;
         }
         spec = normalizeSpectrum(smoothArr(spec, 0.35), family.indexOf("bell") >= 0 ? 0.4 : 0.5);
+        /* Tame the top octave-plus: generated bumps and bright slopes used
+           to stack high partials that read as hiss on a held chord,
+           especially right after a quiet MUTATE. Shelf after normalize,
+           with an absolute cap, and no renormalize to undo it. */
+        for (i = 11; i < PARTIALS; i++) {
+          var shelf = 1 - 0.62 * Math.pow((i - 10) / 21, 1.3);
+          spec[i] = Math.min(spec[i] * shelf, 0.3 - 0.011 * (i - 11));
+        }
+        if (family === "inharmonic bell-ish") {
+          for (i = 7; i < PARTIALS; i++) {
+            var bshelf2 = 1 - 0.58 * Math.pow((i - 6) / 25, 1.2);
+            spec[i] = Math.min(spec[i] * bshelf2, 0.22 - 0.006 * (i - 7));
+          }
+        }
+        if (family === "bright harmonic") {
+          /* Stronger shelf from partial 6 up, absolute caps: the
+             mid-high cluster is what read as noise on GEN-7186. */
+          for (i = 5; i < PARTIALS; i++) {
+            var bshelf = 1 - 0.62 * Math.pow((i - 4) / 27, 1.15);
+            spec[i] = Math.min(spec[i] * bshelf, 0.2 - 0.005 * (i - 5));
+          }
+        }
+        /* Power headroom for held chords: scale dense spectra down so a
+           four-note chord of a bright generated sound stays civil. */
+        var specPower = 0;
+        for (i = 0; i < PARTIALS; i++) specPower += spec[i] * spec[i];
+        if (specPower > 1.6) {
+          var headroom = Math.sqrt(1.6 / specPower);
+          for (i = 0; i < PARTIALS; i++) spec[i] *= headroom;
+          if (spec[0] < 0.35) spec[0] = 0.35;
+        }
 
         /* envelope family */
         var eroll = rng(), env = [], envName, duration;
@@ -1205,19 +1487,38 @@
           env.push(Math.max(0, Math.min(1, v2)));
         }
         env[0] = Math.min(env[0], 0.08);
-        var peakI = env.indexOf(Math.max.apply(null, env));
-        if (env[peakI] > 0) for (i = 0; i < BREAKPOINTS; i++) env[i] = Math.min(1, env[i] / env[peakI] * 0.97);
+        /* Capture peak BEFORE scaling: dividing by env[peakI] inside
+           the loop inflated every point after the peak (GEN-7186
+           swell peaked at 0.947 instead of 0.85, noisy on chords). */
+        var peakVal = Math.max.apply(null, env);
+        var envTarget = (family === "bright harmonic" && envName === "swell and fall") ? 0.62 :
+          (envName === "swell and fall" ? 0.72 : 0.8);
+        if (peakVal > 0) for (i = 0; i < BREAKPOINTS; i++) env[i] = Math.min(1, env[i] / peakVal * envTarget);
         env = smoothArr(env, 0.25); env[0] = Math.min(env[0], 0.08);
+        /* Worst-case hiss cap, all families: if envelope peak times
+           high-partial energy plus residual is too hot for a held
+           chord, pull highs, residual and envelope down together.
+           Caps the tail of the seed distribution, not just the mean. */
+        var hiPower = 0;
+        for (i = 8; i < PARTIALS; i++) hiPower += spec[i] * spec[i];
+        var envPeak = Math.max.apply(null, env);
+        var hiss = envPeak * (Math.sqrt(hiPower) * 0.5 + noise * 2);
+        if (hiss > 0.16) {
+          var tame = 0.16 / hiss;
+          for (i = 4; i < PARTIALS; i++) spec[i] *= Math.pow(tame, 0.7);
+          noise *= tame;
+          for (i = 0; i < BREAKPOINTS; i++) env[i] *= Math.pow(tame, 0.3);
+        }
         return {
           spectrum: spec, ratios: ratios, envelope: env, duration: duration,
           partialDecay: partialDecay, noise: noise, noiseHz: noiseHz,
-          noiseQ: 0.6 + rng() * 0.7, noiseDecay: 0.3 + rng() * 2.4,
+          noiseQ: 0.5 + rng() * 0.4, noiseDecay: 0.8 + rng() * 2.2,
           vibrato: vibrato, release: 0.12 + rng() * 0.3,
           pitchStart: 1, pitchEnd: 1,
           family: family, envName: envName
         };
       }
-      function applyGenerated(sound, name, desc) {
+      function applyGenerated(sound, name, desc, restartProgress) {
         ensureAudio();
         state.spectrum = sound.spectrum.slice();
         state.ratios = sound.ratios.slice();
@@ -1227,36 +1528,65 @@
         state.noiseHz = sound.noiseHz; state.noiseQ = sound.noiseQ; state.noiseDecay = sound.noiseDecay;
         state.vibrato = sound.vibrato; state.release = sound.release;
         state.pitchStart = sound.pitchStart; state.pitchEnd = sound.pitchEnd;
-        state.noise = sound.noise;
+        state.noise = Math.min(sound.noise, 0.1); /* GENERATE and MUTATE share the 10% hiss ceiling */
         state.presetName = name;
-        document.getElementById("noise").value = Math.round(sound.noise * 100);
+        document.getElementById("noise").value = Math.round(state.noise * 100);
         document.querySelectorAll(".preset-btn").forEach(function (b) { b.classList.remove("active"); });
         document.getElementById("presetDesc").innerHTML = desc;
         document.getElementById("genName").innerHTML =
           "Now playing <strong>" + name + "</strong>. Draw on the Grapher to edit it, " +
           "capture it as morph A or B, or tap MUTATE to nudge it.";
         refreshReadouts();
-        /* held and touch notes follow: glide partials, restart the envelope journey.
-           Spectrum and envelope levels already read live in tick(). */
+        /* Held notes follow by crossfading: audible parameters smooth in
+           tick(), noise and high partials longest. GENERATE only
+           re-articulates notes near their end; MUTATE keeps the journey
+           where it is, so neither restarts the noise residual. */
         var sounding = 0;
         if (ctx) {
           voiceList.forEach(function (v) {
             if (v.releasing || v.done) return;
             sounding++;
-            v.progress = 0; v.releaseFactor = 1;
-            for (var j = 0; j < PARTIALS; j++) {
-              if (!v.oscs[j]) continue;
-              var f = v.f0 * state.ratios[j] * v.lastPitchFactor;
-              if (f < ctx.sampleRate * 0.46) v.oscs[j].frequency.setTargetAtTime(f, ctx.currentTime, 0.04);
+            if (restartProgress !== undefined && restartProgress !== null &&
+                v.progress > 0.7) {
+              /* Only notes near the end re-articulate. A held or latched
+                 chord keeps its place, so GENERATE cannot re-fire the
+                 noise residual as a burst. */
+              v.progress = restartProgress;
             }
+            v.releaseFactor = 1;
           });
         }
         if (!sounding) {
-          noteOn(state.baseMidi, 0.8);
+          noteOn(state.baseMidi, 0.87, "audition");
           setTimeout(function () { if (auditionMidi !== state.baseMidi) noteOff(state.baseMidi); }, 900);
         }
       }
-      document.getElementById("generateBtn").addEventListener("click", function () {
+      /* Multitouch: iPad Safari can swallow a button click while other
+         fingers hold keys, so GENERATE/MUTATE fire on pointerdown (any
+         finger, not just the primary one) and the follow-up click is
+         ignored. Keyboard activation still arrives as a click with
+         detail 0 and is honoured. */
+      function bindTapWhileHolding(el, fn) {
+        var lastPointerTap = 0;
+        el.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          lastPointerTap = Date.now();
+          fn();
+        });
+        el.addEventListener("touchstart", function (e) {
+          /* Fallback for browsers without Pointer Events. Pointer-capable
+             browsers fire pointerdown first; skip the duplicate. */
+          if (window.PointerEvent) return;
+          e.preventDefault();
+          lastPointerTap = Date.now();
+          fn();
+        }, { passive: false });
+        el.addEventListener("click", function (e) {
+          if (Date.now() - lastPointerTap < 700) { e.preventDefault(); return; }
+          fn();
+        });
+      }
+      bindTapWhileHolding(document.getElementById("generateBtn"), function () {
         genSeed = 1000 + Math.floor(Math.random() * 9000);
         mutCount = 0;
         var sound = generatedSound(mulberry32(genSeed));
@@ -1264,15 +1594,29 @@
         applyGenerated(sound, name,
           "<strong>" + name + ".</strong> A generated " + sound.family + " spectrum with a " +
           sound.envName + " envelope. Hold a chord and keep tapping GENERATE, every held note " +
-          "follows. Like one? Capture it as morph A or B before it is gone.");
+          "follows. Like one? Capture it as morph A or B before it is gone.", 0.35);
+        /* Seed first, then the trigger, then the exact spectrum and
+           envelope drawn here, so the FM-1 sound matches this screen
+           even though its generator differs. */
+        sendCC(75, genSeed & 127, true);
+        sendCC(76, (genSeed >> 7) & 127, true);
+        sendCC(74, 127, true);
+        sendFullStateToMidi(true);
       });
-      document.getElementById("mutateBtn").addEventListener("click", function () {
+      bindTapWhileHolding(document.getElementById("mutateBtn"), function () {
         var rng = Math.random;
         var spec = state.spectrum.map(function (v, i) {
-          var nv = v * Math.exp((rng() - 0.5) * 0.9) + (rng() < 0.12 ? rng() * 0.18 / (1 + i * 0.25) : 0);
+          /* High partials mutate gently and rarely sprout from nothing:
+             big high boosts read as hiss on a held chord. */
+          var spread = 0.65 * (1 - 0.55 * i / (PARTIALS - 1));
+          var nv = v * Math.exp((rng() - 0.5) * spread) +
+            (rng() < 0.05 ? rng() * 0.07 / (1 + i * 0.45) : 0);
           return nv;
         });
         spec = normalizeSpectrum(smoothArr(spec, 0.3), 0.35);
+        for (var hi = 16; hi < PARTIALS; hi++) {
+          spec[hi] = Math.min(spec[hi], state.spectrum[hi] * 1.35 + 0.01);
+        }
         var stretch = 1 + (rng() - 0.5) * 0.004;
         var ratios = state.ratios.map(function (r, i) {
           return i === 0 ? r : r * Math.pow(stretch, i) * (1 + (rng() - 0.5) * 0.004);
@@ -1288,7 +1632,7 @@
           spectrum: spec, ratios: ratios, envelope: env,
           duration: Math.max(0.4, Math.min(5, state.duration * (0.8 + rng() * 0.5))),
           partialDecay: Math.max(0.05, Math.min(3, state.partialDecay * (0.7 + rng() * 0.7))),
-          noise: Math.max(0, Math.min(0.45, state.noise * (0.6 + rng() * 0.9))),
+          noise: Math.max(0, Math.min(0.1, state.noise * (0.55 + rng() * 0.35))), /* MUTATE never adds hiss */
           noiseHz: state.noiseHz * (0.8 + rng() * 0.5), noiseQ: state.noiseQ,
           noiseDecay: state.noiseDecay, vibrato: state.vibrato,
           release: state.release, pitchStart: 1, pitchEnd: 1
@@ -1296,13 +1640,17 @@
           "<strong>" + name + ".</strong> The current sound nudged sideways: partial levels, " +
           "ratios, and envelope all drifted a little. MUTATE again to walk further from home, " +
           "GENERATE to start fresh.");
+        sendCC(77, 127, true);
+        sendFullStateToMidi(true);
       });
 
       var auditionBtn = document.getElementById("auditionBtn");
-      auditionBtn.addEventListener("click", function () {
+      bindTapWhileHolding(auditionBtn, function () {
         state.audition = !state.audition;
         auditionBtn.setAttribute("aria-pressed", String(state.audition));
-        if (!state.audition) stopAudition();
+        if (!state.audition && auditionOwned && auditionMidi !== null) {
+          noteOff(auditionMidi); auditionMidi = null; auditionOwned = false;
+        }
       });
 
       /* ---------------- sliders ---------------- */
@@ -1320,17 +1668,20 @@
       document.getElementById("time").addEventListener("input", function (e) {
         state.timeStretch = Math.exp(e.target.value / 100 * Math.log(5));
         refreshReadouts();
+        sendCC(71, timeToCC(), false);
       });
       document.getElementById("color").addEventListener("input", function (e) {
         state.color = e.target.value / 100;
         refreshReadouts();
+        sendCC(70, bipolarToCC(state.color), false);
       });
       document.getElementById("noise").addEventListener("input", function (e) {
         state.noise = e.target.value / 100;
         refreshReadouts();
+        sendCC(73, unitToCC(state.noise), false);
       });
-      document.getElementById("volume").addEventListener("input", function (e) {
-        if (master) master.gain.setTargetAtTime(e.target.value / 100 * 0.9, ctx.currentTime, 0.03);
+      document.getElementById("volume").addEventListener("input", function () {
+        applyMasterGain();
       });
       document.getElementById("morph").addEventListener("input", function (e) {
         var t = e.target.value / 100;
@@ -1341,6 +1692,8 @@
           state.ratios[i] = Math.exp(
             Math.log(state.morphA.ratios[i]) * (1 - t) + Math.log(state.morphB.ratios[i]) * t);
         }
+        sendCC(72, morphToCC(), false);
+        sendSpectrumToMidi(false);
         /* sounding voices glide to the morphed partial frequencies */
         if (ctx) {
           voiceList.forEach(function (v) {
@@ -1415,28 +1768,37 @@
         }
         return null;
       }
+      function touchVelocity(e) {
+        var r = keysEl.getBoundingClientRect();
+        var rel = r.height ? (e.clientY - r.top) / r.height : 0.8;
+        rel = Math.max(0, Math.min(1, rel));
+        return (88 + 39 * rel) / 127;   /* top of key softer, bottom full */
+      }
       keysEl.addEventListener("pointerdown", function (e) {
         e.preventDefault();
         ensureAudio();
         var midi = keyAtPoint(e.clientX, e.clientY);
         if (midi === null) return;
         keysEl.setPointerCapture(e.pointerId);
-        pointerNotes[e.pointerId] = midi;
-        noteOn(midi, 0.92);
+        pointerNotes[e.pointerId] = { midi: midi, voice: noteOn(midi, touchVelocity(e)) };
       });
       keysEl.addEventListener("pointermove", function (e) {
-        var current = pointerNotes[e.pointerId];
-        if (current === undefined) return;
+        var held = pointerNotes[e.pointerId];
+        if (!held) return;
         var midi = keyAtPoint(e.clientX, e.clientY);
-        if (midi !== null && midi !== current) {
-          noteOff(current);
-          pointerNotes[e.pointerId] = midi;
-          noteOn(midi, 0.88);
+        if (midi !== null && midi !== held.midi) {
+          if (state.hold) {
+            noteOff(held.midi);
+            held.voice = noteOn(midi, touchVelocity(e));
+          } else {
+            held.voice = retuneVoice(held.voice, midi, touchVelocity(e));
+          }
+          held.midi = midi;
         }
       });
       function endPointer(e) {
-        var midi = pointerNotes[e.pointerId];
-        if (midi !== undefined) { noteOff(midi); delete pointerNotes[e.pointerId]; }
+        var held = pointerNotes[e.pointerId];
+        if (held) { noteOff(held.midi); delete pointerNotes[e.pointerId]; }
       }
       keysEl.addEventListener("pointerup", endPointer);
       keysEl.addEventListener("pointercancel", endPointer);
@@ -1448,7 +1810,7 @@
         if (key === "z" || key === "x") { shiftOctave(key === "z" ? -12 : 12); return; }
         if (!(key in KEY_MAP) || heldComputerKeys[key]) return;
         heldComputerKeys[key] = state.baseMidi + KEY_MAP[key];
-        noteOn(heldComputerKeys[key], 0.92);
+        noteOn(heldComputerKeys[key], 0.95);
       });
       window.addEventListener("keyup", function (e) {
         var key = e.key.toLowerCase();
@@ -1467,14 +1829,67 @@
       }
       document.getElementById("octDown").addEventListener("click", function () { shiftOctave(-12); });
       document.getElementById("octUp").addEventListener("click", function () { shiftOctave(12); });
-      var holdBtn = document.getElementById("holdBtn");
-      holdBtn.addEventListener("click", function () {
-        state.hold = !state.hold;
-        holdBtn.setAttribute("aria-pressed", String(state.hold));
-        if (!state.hold) {
-          voiceList.slice().forEach(function (v) { v.releasing = true; markKey(v.midi, false); });
+      /* HOLD / LATCH: tap HOLD and the last chord keeps ringing
+         hands-free while you draw or tap GENERATE. Tap HOLD again, or
+         PANIC, to release. With no chord played yet, HOLD latches a
+         single drone note so drawing is never silent. Buttons fire on
+         pointerdown via bindTapWhileHolding, so HOLD works while other
+         fingers are still on the keys. */
+      var holdBtns = [document.getElementById("holdBtn"),
+                      document.getElementById("holdBtnGrapher")];
+      var holdStatus = document.getElementById("holdStatus");
+      function refreshHoldUI() {
+        holdBtns.forEach(function (b) {
+          if (!b) return;
+          b.setAttribute("aria-pressed", String(state.hold));
+          b.textContent = state.hold ? "HOLD ON" : "HOLD";
+        });
+        if (holdStatus) {
+          holdStatus.textContent = state.hold
+            ? "HOLD ON: chord latched, draw freely. Tap HOLD or PANIC to release."
+            : "HOLD off";
+          holdStatus.classList.toggle("on", state.hold);
         }
+      }
+      function setHold(on) {
+        ensureAudio();
+        state.hold = !!on;
+        if (state.hold) {
+          var ringing = voiceList.filter(function (v) { return !v.releasing; });
+          if (ringing.length) {
+            ringing.forEach(function (v) { v.latched = true; markKey(v.midi, true); });
+            lastChord = ringing.map(function (v) { return v.midi; });
+          } else if (lastChord.length) {
+            lastChord.slice().forEach(function (m) { noteOn(m, 0.9, "latch"); });
+          } else {
+            noteOn(state.baseMidi, 0.87, "latch");   /* drone */
+            lastChord = [state.baseMidi];
+          }
+        } else {
+          voiceList.slice().forEach(function (v) {
+            if (v.latched) { v.latched = false; v.releasing = true; markKey(v.midi, false); if (v.source !== "midi") sendMidiNoteOff(v.midi); }
+          });
+        }
+        sendCC(78, state.hold ? 127 : 0, true);
+        refreshHoldUI();
+      }
+      function panicAll() {
+        state.hold = false;
+        auditionMidi = null; auditionOwned = false;
+        userNotes = {};
+        voiceList.slice().forEach(function (v) {
+          v.latched = false; v.releasing = true; markKey(v.midi, false);
+          if (v.source !== "midi") sendMidiNoteOff(v.midi);
+        });
+        sendCC(78, 0, true);
+        sendCC(123, 0, true);   /* all notes off */
+        refreshHoldUI();
+      }
+      holdBtns.forEach(function (b) {
+        if (b) bindTapWhileHolding(b, function () { setHold(!state.hold); });
       });
+      bindTapWhileHolding(document.getElementById("panicBtn"), panicAll);
+      refreshHoldUI();
 
 
       /* ---------------- WAV analyzer ---------------- */
@@ -1744,6 +2159,7 @@
         document.getElementById("hearOriginalBtn").disabled = false;
         document.getElementById("hearResynthBtn").disabled = false;
         refreshReadouts();
+        sendFullStateToMidi(true);
         var cents = Math.round(1200 * Math.log(result.f0 / midiFreq(detectedMidi)) / Math.LN2);
         var pitchText = result.pitchClear
           ? "detected " + NOTE_NAMES[((detectedMidi % 12) + 12) % 12] + Math.floor(detectedMidi / 12 - 1) +
@@ -1877,7 +2293,234 @@
       window.addEventListener("dragover", function (e) { e.preventDefault(); });
       window.addEventListener("drop", function (e) { e.preventDefault(); });
 
-      /* ---------------- Web MIDI: KeyStep, FM-1, any controller ---------------- */
+      /* ---------------- Web MIDI output: draw here, sound on the FM-1 ----------------
+         CC map, firmware 0.1.5, channel 1: CC20 to 51 partial levels 1 to 32,
+         CC52 to 67 envelope points 1 to 16, CC70 COLOR, CC71 TIME, CC72 MORPH,
+         CC73 NOISE, CC74 GENERATE trigger (value 64 or more) with the seed in
+         CC75 (low 7 bits) and CC76 (high 7 bits) sent before it, CC77 MUTATE
+         trigger, CC78 HOLD (127 on, 0 off). Page notes are sent too, at
+         hardware-key velocity (touch position 88 to 127, computer keys
+         and audition 110 plus), with CC7 and CC11 full on connect, so
+         playing from Chrome is as loud as playing the FM-1 keys.
+         Notes arriving from the FM-1 are never echoed back. */
+      var midiOutput = null;
+      var midiOutputId = "";
+      var midiOutputWantedId = "";
+      var midiOutputChoiceMade = false;
+      var lastSentCC = {};
+      var lastSentAtCC = {};
+      var pendingCC = {};
+      var pendingCCTimer = null;
+      var midiOutSelect = document.getElementById("midiOutSelect");
+      var fm1OnlyCheckbox = document.getElementById("fm1Only");
+
+      function clampCC(value) {
+        return Math.max(0, Math.min(127, Math.round(value)));
+      }
+      function unitToCC(value) {
+        return clampCC(Math.max(0, Math.min(1, value)) * 127);
+      }
+      function bipolarToCC(value) {
+        return clampCC((Math.max(-1, Math.min(1, value)) + 1) / 2 * 127);
+      }
+      function timeToCC() {
+        return bipolarToCC(Math.log(state.timeStretch) / Math.log(5));
+      }
+      function morphToCC() {
+        var el = document.getElementById("morph");
+        return unitToCC(el ? el.value / 100 : 0);
+      }
+      function fm1SoundOnlyActive() {
+        return !!(midiOutput && fm1OnlyCheckbox && fm1OnlyCheckbox.checked);
+      }
+      function applyMasterGain() {
+        if (!master || !ctx) return;
+        var muted = fm1SoundOnlyActive();
+        var target = muted ? 0 :
+          document.getElementById("volume").value / 100 * 0.62;
+        var now = ctx.currentTime;
+        /* Cancel any earlier automation, then ramp to a true zero (not
+           just toward it) so no tail, reverb, or WAV playback leaks. */
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(master.gain.value, now);
+        master.gain.linearRampToValueAtTime(target, now + 0.05);
+        if (muteGain) {
+          muteGain.gain.cancelScheduledValues(now);
+          muteGain.gain.setValueAtTime(muteGain.gain.value, now);
+          muteGain.gain.linearRampToValueAtTime(muted ? 0 : 1, now + 0.05);
+        }
+        if (muted && originalSource) {
+          try { originalSource.stop(); } catch (e) {}
+          originalSource = null;
+        }
+      }
+      var sentMidiNotes = {};
+      function midiVelocity(velocity) {
+        /* Match the FM-1 hardware keys: page notes go out strong,
+           104 to 127, never the quiet default some pages send. */
+        var v = Math.round((velocity || 0.9) * 127);
+        return Math.max(88, Math.min(127, v));
+      }
+      function sendMidiNoteOn(midi, velocity) {
+        if (!midiOutput) return;
+        try { midiOutput.send([0x90, midi, midiVelocity(velocity)]); } catch (e) { return; }
+        sentMidiNotes[midi] = true;
+      }
+      function sendMidiNoteOff(midi) {
+        if (!midiOutput || !sentMidiNotes[midi]) return;
+        delete sentMidiNotes[midi];
+        try { midiOutput.send([0x80, midi, 0]); } catch (e) {}
+      }
+      function allMidiNotesOff() {
+        Object.keys(sentMidiNotes).forEach(function (m) { sendMidiNoteOff(Number(m)); });
+        if (midiOutput) { try { midiOutput.send([0xB0, 123, 0]); } catch (e) {} }
+      }
+      function rawSendCC(cc, value) {
+        try {
+          midiOutput.send([0xB0, cc, value]);
+        } catch (e) {
+          return false;
+        }
+        lastSentCC[cc] = value;
+        lastSentAtCC[cc] = Date.now();
+        return true;
+      }
+      /* Drawing and slider moves dedupe per CC and throttle each CC to
+         about one message per 16 ms, with the last value always sent
+         on a trailing flush, so a fast drag cannot flood the FM-1 and
+         the final position is never lost. Forced sends (triggers, full
+         state on a discrete action) go at once and are never deduped,
+         so tapping GENERATE twice with the same seed still triggers. */
+      function sendCC(cc, value, force) {
+        if (!midiOutput) return false;
+        value = clampCC(value);
+        if (force) {
+          delete pendingCC[cc];
+          return rawSendCC(cc, value);
+        }
+        if (lastSentCC[cc] === value) {
+          delete pendingCC[cc];
+          return false;
+        }
+        if (Date.now() - (lastSentAtCC[cc] || 0) < 16) {
+          pendingCC[cc] = value;
+          if (!pendingCCTimer) pendingCCTimer = setTimeout(flushPendingCC, 18);
+          return false;
+        }
+        delete pendingCC[cc];
+        return rawSendCC(cc, value);
+      }
+      function flushPendingCC() {
+        pendingCCTimer = null;
+        if (!midiOutput) { pendingCC = {}; return; }
+        var now = Date.now(), again = false;
+        Object.keys(pendingCC).forEach(function (key) {
+          var cc = Number(key), value = pendingCC[key];
+          if (lastSentCC[cc] === value) { delete pendingCC[key]; return; }
+          if (now - (lastSentAtCC[cc] || 0) < 16) { again = true; return; }
+          delete pendingCC[key];
+          rawSendCC(cc, value);
+        });
+        if (again && !pendingCCTimer) pendingCCTimer = setTimeout(flushPendingCC, 18);
+      }
+      function sendSpectrumToMidi(force) {
+        if (!midiOutput) return;
+        for (var i = 0; i < PARTIALS; i++) {
+          sendCC(20 + i, unitToCC(state.spectrum[i]), force);
+        }
+      }
+      function sendEnvelopeToMidi(force) {
+        if (!midiOutput) return;
+        for (var i = 0; i < BREAKPOINTS; i++) {
+          sendCC(52 + i, unitToCC(state.envelope[i]), force);
+        }
+      }
+      function sendFullStateToMidi(force) {
+        if (!midiOutput) return;
+        /* Sliders first, MORPH before the partials, so the exact drawn
+           spectrum lands last and the FM-1 matches this screen. */
+        sendCC(70, bipolarToCC(state.color), force);
+        sendCC(71, timeToCC(), force);
+        sendCC(72, morphToCC(), force);
+        sendCC(73, unitToCC(state.noise), force);
+        sendSpectrumToMidi(force);
+        sendEnvelopeToMidi(force);
+      }
+      function setMidiOutput(output) {
+        if (midiOutput && midiOutput !== output) allMidiNotesOff();
+        midiOutput = output || null;
+        midiOutputId = midiOutput ? midiOutput.id : "";
+        lastSentCC = {};
+        lastSentAtCC = {};
+        pendingCC = {};
+        if (midiOutSelect) midiOutSelect.value = midiOutputId;
+        applyMasterGain();
+        if (midiOutput) {
+          sendCC(7, 127, true);    /* channel volume full */
+          sendCC(11, 127, true);   /* expression full */
+          sendFullStateToMidi(true);
+        }
+        refreshMidiStatus();
+      }
+      function populateMidiOutputs() {
+        if (!midiOutSelect) return;
+        var outputs = [];
+        if (midiAccess) {
+          midiAccess.outputs.forEach(function (output) {
+            if (output.state === "connected") outputs.push(output);
+          });
+        }
+        midiOutSelect.innerHTML = "";
+        var none = document.createElement("option");
+        none.value = "";
+        none.textContent = outputs.length ? "No MIDI output" : "No MIDI output found";
+        midiOutSelect.appendChild(none);
+        outputs.forEach(function (output) {
+          var opt = document.createElement("option");
+          opt.value = output.id;
+          opt.textContent = output.name || "MIDI output";
+          midiOutSelect.appendChild(opt);
+        });
+        var chosen = null;
+        outputs.forEach(function (output) {
+          if (midiOutputWantedId && output.id === midiOutputWantedId) chosen = output;
+        });
+        if (!chosen && !midiOutputChoiceMade) {
+          outputs.forEach(function (output) {
+            if (!chosen && /FM-1|Acxel/i.test(output.name || "")) chosen = output;
+          });
+          if (chosen) midiOutputWantedId = chosen.id;
+        }
+        if (chosen && (!midiOutput || midiOutput.id !== chosen.id)) {
+          setMidiOutput(chosen);
+        } else if (!chosen && midiOutput) {
+          setMidiOutput(null);
+        } else {
+          midiOutSelect.value = midiOutputId;
+          applyMasterGain();
+        }
+      }
+      if (midiOutSelect) {
+        midiOutSelect.addEventListener("change", function () {
+          midiOutputChoiceMade = true;
+          midiOutputWantedId = midiOutSelect.value;
+          var chosen = null;
+          if (midiAccess && midiOutputWantedId) {
+            midiAccess.outputs.forEach(function (output) {
+              if (output.id === midiOutputWantedId) chosen = output;
+            });
+          }
+          setMidiOutput(chosen);
+        });
+      }
+      if (fm1OnlyCheckbox) {
+        fm1OnlyCheckbox.addEventListener("change", function () {
+          applyMasterGain();
+          refreshMidiStatus();
+        });
+      }
+
+      /* ---------------- Web MIDI input: KeyStep, FM-1, any controller ---------------- */
       var midiAccess = null;
       var midiHeld = {};        /* notes physically held on the controller */
       var midiSustained = {};   /* notes released while the sustain pedal is down */
@@ -1885,10 +2528,12 @@
       var midiBtn = document.getElementById("midiBtn");
       var midiStatus = document.getElementById("midiStatus");
       var MIDI_UNSUPPORTED =
-        "This browser has no Web MIDI, so a controller cannot reach this page here. " +
+        "This browser has no Web MIDI, so MIDI cannot reach this page here, in or out. " +
         "Safari on iPad is the usual case: use the touch keys here, or open this page in " +
-        "Chrome or Edge on a computer with the KeyStep or FM-1 plugged in by USB " +
-        "(the FM-1 can also pair to that computer over Bluetooth MIDI), then tap Connect.";
+        "Chrome or Edge on a computer with the FM-1 plugged in by USB " +
+        "(the FM-1 can also pair to that computer over Bluetooth MIDI), tap Connect MIDI, " +
+        "and choose the FM-1 under MIDI output. Then start a sequence on the FM-1, draw " +
+        "here in Chrome, and the sound comes from the FM-1.";
 
       function midiDeviceNames() {
         var names = [];
@@ -1901,24 +2546,45 @@
       }
       function refreshMidiStatus() {
         var names = midiDeviceNames();
-        if (names.length) {
+        if (names.length || midiOutput) {
           midiBtn.textContent = "MIDI connected";
           midiBtn.classList.add("connected");
-          midiStatus.innerHTML = "Listening to <strong>" +
-            names.map(escapeHtml).join("</strong>, <strong>") +
-            "</strong>. Play: notes, velocity, pitch bend, sustain pedal, and the mod wheel " +
-            "(it sweeps COLOR) all work.";
-        } else if (midiAccess) {
-          midiBtn.textContent = "Connect MIDI controller";
+        } else {
+          midiBtn.textContent = "Connect MIDI";
           midiBtn.classList.remove("connected");
-          midiStatus.innerHTML = "MIDI is on, but no controller is plugged in yet. Connect the " +
-            "<strong>KeyStep</strong> or <strong>FM-1</strong> by USB (FM-1 also works paired over " +
-            "Bluetooth MIDI) and it will appear here on its own.";
         }
+        if (!midiAccess) return;
+        var parts = [];
+        if (midiOutput) {
+          parts.push("MIDI output is <strong>" +
+            escapeHtml(midiOutput.name || "MIDI output") +
+            "</strong>. Start a sequence on the FM-1, then draw here in Chrome: " +
+            "the sound comes from the FM-1, and it follows your drawing, the sliders, " +
+            "GENERATE, MUTATE and HOLD. " +
+            (fm1SoundOnlyActive()
+              ? "This page is muted while <strong>FM-1 sound only</strong> is on."
+              : "This page can sound too, because <strong>FM-1 sound only</strong> is off."));
+        } else {
+          parts.push("To hear the FM-1 instead of this page, choose the FM-1 under " +
+            "<strong>MIDI output</strong> above, start a sequence on the FM-1, then draw " +
+            "here in Chrome. The sound will come from the FM-1.");
+        }
+        if (names.length) {
+          parts.push("MIDI input is listening to <strong>" +
+            names.map(escapeHtml).join("</strong>, <strong>") +
+            "</strong>: notes, velocity, pitch bend, sustain pedal, and the mod wheel " +
+            "(it sweeps COLOR) play this page.");
+        } else {
+          parts.push("No MIDI input controller is plugged in yet. A <strong>KeyStep</strong> " +
+            "or <strong>FM-1</strong> by USB, or the FM-1 paired over Bluetooth MIDI, " +
+            "will appear here on its own.");
+        }
+        midiStatus.innerHTML = parts.join(" ");
       }
       function attachMidiInputs() {
         if (!midiAccess) return;
         midiAccess.inputs.forEach(function (input) { input.onmidimessage = onMidiMessage; });
+        populateMidiOutputs();
         refreshMidiStatus();
       }
       function onMidiMessage(e) {
@@ -1929,7 +2595,7 @@
         if (command === 0x90 && value > 0) {
           midiHeld[note] = true;
           delete midiSustained[note];
-          noteOn(note, 0.25 + 0.75 * (value / 127));
+          noteOn(note, 0.25 + 0.75 * (value / 127), "midi");
         } else if (command === 0x80 || (command === 0x90 && value === 0)) {
           delete midiHeld[note];
           if (midiPedalDown && !state.hold) {
@@ -1953,6 +2619,7 @@
           state.color = (value / 127) * 2 - 1;
           document.getElementById("color").value = Math.round(state.color * 100);
           refreshReadouts();
+          sendCC(70, bipolarToCC(state.color), false);
         } else if (command === 0xb0 && (note === 120 || note === 123)) {
           midiHeld = {}; midiSustained = {}; midiPedalDown = false; midiBendCents = 0;
           voiceList.slice().forEach(function (v) { stopVoice(v); });
@@ -1978,6 +2645,8 @@
       });
       if (!navigator.requestMIDIAccess) {
         midiStatus.textContent = MIDI_UNSUPPORTED;
+        if (midiOutSelect) midiOutSelect.disabled = true;
+        if (fm1OnlyCheckbox) fm1OnlyCheckbox.disabled = true;
       }
 
       /* ---------------- init ---------------- */
