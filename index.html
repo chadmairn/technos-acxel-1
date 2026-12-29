@@ -391,6 +391,17 @@
       .fm1-only input { width: 20px; height: 20px; margin: 0; accent-color: var(--red); cursor: pointer; }
       .midi-status { flex: 1 1 260px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
       .midi-status strong { color: var(--red-hot); font-weight: 600; }
+      .bridge-row {
+        display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px;
+        padding-top: 12px; border-top: 1px solid #33100c;
+      }
+      .bridge-ip {
+        min-height: 46px; width: 170px; padding: 8px 10px; border-radius: 10px;
+        background: #170505; border: 1px solid var(--edge-soft); color: var(--ink);
+        font: inherit; font-size: 15px; font-weight: 600;
+      }
+      .bridge-status { flex: 1 1 240px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
+      .bridge-status strong { color: var(--red-hot); font-weight: 600; }
 
       @media (max-width: 920px) {
         .split { grid-template-columns: 1fr; }
@@ -559,6 +570,16 @@
             Then start a sequence on the FM-1 and draw here in Chrome. The sound comes from the FM-1,
             and it follows your drawing. <strong>FM-1 sound only</strong> keeps this page muted while
             an output is chosen. A KeyStep or the FM-1 can still play this page over MIDI input.</p>
+        </div>
+        <div class="bridge-row">
+          <button class="midi-btn" id="bridgeBtn">Connect bridge</button>
+          <label class="midi-out-label" for="bridgeIp">BRIDGE IP
+            <input class="bridge-ip" id="bridgeIp" inputmode="decimal" autocomplete="off"
+              placeholder="192.168.1.50" aria-label="Bridge computer IP address" />
+          </label>
+          <p class="bridge-status" id="bridgeStatus"><strong>iPad:</strong> run the bridge on the
+            computer with the FM-1 plugged in, then open the address it shows in Safari.
+            This page connects by itself there. Draw on the iPad, sound comes from the FM-1.</p>
         </div>
       </section>
 
@@ -920,7 +941,9 @@
       function stopVoice(v, immediate) {
         if (v.done) return;
         v.done = true;
-        if (v.source !== "midi") sendMidiNoteOff(v.midi);
+        /* A latched HOLD note must not get a stray note-off from voice
+           stealing or local envelope end; HOLD off / PANIC release it. */
+        if (v.source !== "midi" && !(state.hold && v.latched)) sendMidiNoteOff(v.midi);
         var t = ctx ? ctx.currentTime : 0;
         var fade = immediate ? 0.04 : 0.1;
         try {
@@ -1851,10 +1874,15 @@
           holdStatus.classList.toggle("on", state.hold);
         }
       }
+      /* HOLD sustain (firmware 0.1.6): CC78 parks the FM-1 envelope
+         in the firmware itself, no keeper retrigger, no envelope or
+         TIME override from the page. On 0.1.5 and older the latch
+         still works but the chord fades at envelope end. */
       function setHold(on) {
         ensureAudio();
         state.hold = !!on;
         if (state.hold) {
+          sendCC(78, 127, true);   /* latch first, before any finger lifts */
           var ringing = voiceList.filter(function (v) { return !v.releasing; });
           if (ringing.length) {
             ringing.forEach(function (v) { v.latched = true; markKey(v.midi, true); });
@@ -1869,8 +1897,8 @@
           voiceList.slice().forEach(function (v) {
             if (v.latched) { v.latched = false; v.releasing = true; markKey(v.midi, false); if (v.source !== "midi") sendMidiNoteOff(v.midi); }
           });
+          sendCC(78, 0, true);
         }
-        sendCC(78, state.hold ? 127 : 0, true);
         refreshHoldUI();
       }
       function panicAll() {
@@ -2463,6 +2491,7 @@
         refreshMidiStatus();
       }
       function populateMidiOutputs() {
+        if (midiOutput && midiOutput.id === "bridge") return;
         if (!midiOutSelect) return;
         var outputs = [];
         if (midiAccess) {
@@ -2520,6 +2549,89 @@
         });
       }
 
+      /* ---------------- iPad bridge: draw here, FM-1 sings ----------------
+         Safari has no Web MIDI, so a small bridge program on the computer
+         with the FM-1 plugged in forwards this page's MIDI over Wi-Fi.
+         When this page is served by the bridge itself (same address, port
+         8765) it connects on its own. ?bridge=192.168.1.50 also works.
+         The bridge looks like a MIDI output, so drawing, GENERATE, MUTATE,
+         HOLD, keys and FM-1 sound only all work exactly as in Chrome. */
+      var bridgeSocket = null;
+      var bridgeBtn = document.getElementById("bridgeBtn");
+      var bridgeIpInput = document.getElementById("bridgeIp");
+      var bridgeStatus = document.getElementById("bridgeStatus");
+      function setBridgeStatus(html) {
+        if (bridgeStatus) bridgeStatus.innerHTML = html;
+      }
+      function connectBridge(ip) {
+        ip = (ip || "").trim();
+        if (!ip) {
+          setBridgeStatus("Type the bridge computer IP first. The bridge window shows it.");
+          return;
+        }
+        if (bridgeSocket) { try { bridgeSocket.close(); } catch (e) {} }
+        setBridgeStatus("Connecting to bridge at <strong>" + escapeHtml(ip) + "</strong> ...");
+        var ws;
+        try { ws = new WebSocket("ws://" + ip + ":8765/ws"); }
+        catch (e) {
+          setBridgeStatus("Could not connect. Check the IP and that the bridge window is open.");
+          return;
+        }
+        bridgeSocket = ws;
+        ws.onopen = function () {
+          var output = {
+            id: "bridge", name: "FM-1 via bridge",
+            send: function (bytes) {
+              if (ws.readyState === 1) {
+                ws.send(JSON.stringify({ midi: Array.prototype.slice.call(bytes) }));
+              }
+            }
+          };
+          if (fm1OnlyCheckbox) fm1OnlyCheckbox.disabled = false;
+          setMidiOutput(output);
+          if (bridgeBtn) { bridgeBtn.textContent = "Bridge connected"; bridgeBtn.classList.add("connected"); }
+          setBridgeStatus("<strong>Bridge connected.</strong> Draw here, tap GENERATE, hold a chord: " +
+            "the sound comes from the FM-1. FM-1 sound only keeps this page muted.");
+        };
+        ws.onmessage = function (e) {
+          try {
+            var msg = JSON.parse(e.data);
+            if (msg && msg.type === "hello" && msg.device) {
+              setBridgeStatus("<strong>Bridge connected</strong> to <strong>" +
+                escapeHtml(msg.device) + "</strong>. Draw here, the FM-1 sings.");
+            }
+          } catch (err) {}
+        };
+        ws.onclose = function () {
+          if (bridgeSocket === ws) bridgeSocket = null;
+          if (midiOutput && midiOutput.id === "bridge") setMidiOutput(null);
+          if (bridgeBtn) { bridgeBtn.textContent = "Connect bridge"; bridgeBtn.classList.remove("connected"); }
+          setBridgeStatus("Bridge disconnected. Check the bridge window is still open, then tap Connect bridge.");
+        };
+        ws.onerror = function () {
+          setBridgeStatus("Bridge connection failed. Same Wi-Fi? Bridge window open? " +
+            "If this page came from the https site, open the bridge address the bridge window shows instead.");
+        };
+      }
+      if (bridgeBtn) {
+        bridgeBtn.addEventListener("click", function () {
+          ensureAudio();
+          connectBridge(bridgeIpInput ? bridgeIpInput.value : "");
+        });
+      }
+      (function autoBridge() {
+        var ip = null;
+        try {
+          var m = /[?&]bridge=([0-9.]+)/.exec(window.location.search || "");
+          if (m) ip = m[1];
+          else if (window.location.port === "8765") ip = window.location.hostname;
+        } catch (e) {}
+        if (ip) {
+          if (bridgeIpInput) bridgeIpInput.value = ip;
+          connectBridge(ip);
+        }
+      })();
+
       /* ---------------- Web MIDI input: KeyStep, FM-1, any controller ---------------- */
       var midiAccess = null;
       var midiHeld = {};        /* notes physically held on the controller */
@@ -2529,7 +2641,7 @@
       var midiStatus = document.getElementById("midiStatus");
       var MIDI_UNSUPPORTED =
         "This browser has no Web MIDI, so MIDI cannot reach this page here, in or out. " +
-        "Safari on iPad is the usual case: use the touch keys here, or open this page in " +
+        "Safari on iPad is the usual case: use the iPad bridge below, the touch keys here, or open this page in " +
         "Chrome or Edge on a computer with the FM-1 plugged in by USB " +
         "(the FM-1 can also pair to that computer over Bluetooth MIDI), tap Connect MIDI, " +
         "and choose the FM-1 under MIDI output. Then start a sequence on the FM-1, draw " +
@@ -2646,7 +2758,7 @@
       if (!navigator.requestMIDIAccess) {
         midiStatus.textContent = MIDI_UNSUPPORTED;
         if (midiOutSelect) midiOutSelect.disabled = true;
-        if (fm1OnlyCheckbox) fm1OnlyCheckbox.disabled = true;
+        /* FM-1 sound only stays enabled: the iPad bridge uses it. */
       }
 
       /* ---------------- init ---------------- */

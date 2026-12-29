@@ -1,6 +1,17 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Technos Acxel-1 app on fm1-base. Keys and MIDI play a 4-voice x
- * 32-partial additive engine. Every panel control works (0.1.4):
+ * 32-partial additive engine. Every panel control works (0.1.6):
+ * MIDI Grapher link (0.1.5, HOLD sustain 0.1.6): CC20-51 partial levels 1-32 and
+ * CC52-67 envelope points 1-16 (value/127), CC70 COLOR -10..+10,
+ * CC71 TIME -4..+4 steps, CC72 MORPH 0..100, CC73 NOISE 0..100,
+ * CC74 GENERATE trigger (value >= 64; seed from CC75 low 7 bits
+ * plus CC76 high 7 bits, 1..9999, seed 0 or unset is random like
+ * hold SEL), CC77 MUTATE trigger (>= 64, gentle level and
+ * envelope perturbation only, noise untouched), CC78 HOLD latch
+ * set-state (>= 64 latches on, below 64 latches off, matching the
+ * companion sending 127 for on and 0 for off). CC1 mod
+ * wheel still drives COLOR. CC edits persist like hand edits and
+ * sounding notes take them live.
  * hold SEL on the main page about a second: GENERATE, a seeded
  * musical random spectrum and envelope (GEN plus seed is its name,
  * SAVE keeps it, PRESET resets to a factory sound),
@@ -70,7 +81,17 @@ enum { PG_PLAY, PG_EDIT, PG_SEL, PG_ENV, PG_LFO, PG_FX, PG_ARP, PG_SEQ,
 static uint8_t page, edit_mode, sel_partial, env_bp, glo_item, rec_arm;
 static uint32_t sel_down_ms;             /* GENERATE long-press state */
 static uint8_t sel_armed, sel_fired;
-static uint8_t held[128];
+static uint8_t held[128];                /* physically held, keys or MIDI */
+static uint8_t latched[128];             /* kept sounding by HOLD */
+static uint8_t hold_on;
+static uint16_t cc_seed;                 /* CC75 low 7 bits, CC76 high 7 */
+enum { MIDI_MSG_NONE, MIDI_MSG_GENERATE, MIDI_MSG_MUTATE,
+       MIDI_MSG_HOLD_ON, MIDI_MSG_HOLD_OFF };
+/* midi_in runs inside app_render, before the ui struct exists in
+   this file, so it only raises these flags. app_frame turns them
+   into a redraw and an app_say message on the UI side. */
+static volatile uint8_t midi_redraw;
+static volatile uint8_t midi_msg;
 static uint8_t seq_notes[16], seq_len, seq_playing, seq_step;
 static int32_t seq_current = -1, arp_current = -1;
 static int32_t arp_count, arp_gate_count, seq_count, seq_gate_count;
@@ -303,6 +324,74 @@ static void mark_edited(void)
     set_dirty = 1;
     rebuild_eff();
 }
+/* Persist a level or envelope edit (the MIDI Grapher path) without
+   the gen_make that mark_edited runs to compare ratios. Levels and
+   envelope are rewritten from user_preset. Ratio and beating edits
+   already stored are kept as they are. On the first edit ratio_int
+   stays 0 for every partial, meaning the factory or generated
+   ratio, which is exact because a level edit never moves a ratio. */
+static void mark_edited_light(void)
+{
+    int i;
+    if (!set.edited) {
+        for (i = 0; i < ACXEL_PARTIALS; i++) {
+            set.ratio_int[i] = 0;
+            set.beat_cents[i] = (int8_t)user_preset.beat[i];
+        }
+    }
+    set.edited = 1;
+    for (i = 0; i < ACXEL_PARTIALS; i++)
+        set.level_pct[i] = (uint8_t)(user_preset.level[i] * 100.0f + 0.5f);
+    for (i = 0; i < ACXEL_BREAKPOINTS; i++)
+        set.env_pct[i] = (uint8_t)(user_preset.env[i] * 100.0f + 0.5f);
+    set_dirty = 1;
+    rebuild_eff();                       /* held notes update live */
+}
+/* GENERATE core, no UI: hold SEL and MIDI CC74 share it. A seed of
+   0 means random, the hold SEL behaviour. Seeds above 9999 clamp. */
+static void generate_with_seed(uint16_t seed)
+{
+    if (!seed) {
+        static uint32_t gen_count;
+        uint32_t h = plat_ms() * 2654435761u ^
+                     (++gen_count * 2246822519u) ^ engine.noise_state ^
+                     (uint32_t)(last_note + 1) * 3266489917u;
+        seed = (uint16_t)(1u + (h ^ (h >> 13)) % 9999u);
+        if (seed == set.gen_seed)
+            seed = (uint16_t)(seed % 9999u + 1u);
+    } else if (seed > 9999u)
+        seed = 9999u;
+    set.gen_seed = seed;
+    set.gen_active = 1;
+    set.edited = 0;
+    set.morph = 0;
+    set.morph_pair = set.preset;
+    set_dirty = 1;
+    page = PG_PLAY;
+    gen_make(seed, &gen_base);
+    user_preset = gen_base;
+    rebuild_eff();                       /* held notes take the new sound */
+}
+/* MUTATE: a gentle nudge to levels and envelope only. Multiplying
+   keeps silent partials silent and zero envelope points at zero,
+   and the noise residual is never touched, so no hiss is added. */
+static void mutate_sound(void)
+{
+    static uint32_t mut_count;
+    int i;
+    gen_rng = plat_ms() * 2246822519u ^ (++mut_count * 3266489917u) ^
+              engine.noise_state ^ (uint32_t)(last_note + 1) * 2654435761u;
+    if (!gen_rng) gen_rng = 0x2545F491u;
+    for (i = 0; i < ACXEL_PARTIALS; i++)
+        user_preset.level[i] = fm_clampf(
+            user_preset.level[i] * fm_exp2f(gen_range(-0.4f, 0.4f)),
+            0.0f, 1.0f);
+    for (i = 0; i < ACXEL_BREAKPOINTS; i++)
+        user_preset.env[i] = fm_clampf(
+            user_preset.env[i] * fm_exp2f(gen_range(-0.18f, 0.18f)),
+            0.0f, 1.0f);
+    mark_edited_light();
+}
 
 static void sound_on(int32_t note, uint32_t vel)
 {
@@ -321,6 +410,7 @@ static void note_on(int32_t note, uint32_t vel)
     if (note < 0 || note > 127)
         return;
     held[note] = 1;
+    latched[note] = 0;                   /* physically held again */
     if (rec_arm && !seq_playing) {       /* SEQ remembers last 16 played */
         int i;
         if (seq_len == 16) {
@@ -337,6 +427,12 @@ static void note_off(int32_t note)
     if (note < 0 || note > 127)
         return;
     held[note] = 0;
+    if (hold_on) {                       /* HOLD keeps it sounding */
+        latched[note] = 1;
+        if (!set.arp_on)
+            acxel_voice_hold(&engine, note_freq(note), 1);
+        return;
+    }
     if (set.arp_on) {
         if (arp_current == note) {
             sound_off(note);
@@ -344,6 +440,42 @@ static void note_off(int32_t note)
         }
     } else if (note != seq_current)
         sound_off(note);
+}
+
+/* HOLD latch (CC78, set-state: 127 on, 0 off from the companion).
+   Turning it on latches the notes held right now, and notes played
+   while it is on latch at note-off. Turning it off releases every
+   latched note that is not physically held. Sending the state it
+   is already in is harmless. Sequencer notes are never released
+   here. HOME panic clears it. */
+static void set_hold(int on)
+{
+    int i;
+    if (on) {
+        hold_on = 1;
+        for (i = 0; i < 128; i++)
+            if (held[i]) {
+                latched[i] = 1;
+                if (!set.arp_on)
+                    acxel_voice_hold(&engine, note_freq(i), 1);
+            }
+        return;
+    }
+    hold_on = 0;
+    for (i = 0; i < 128; i++) {
+        if (!latched[i])
+            continue;
+        latched[i] = 0;
+        if (held[i] || i == seq_current)
+            continue;                    /* still held, or the SEQ note */
+        if (set.arp_on) {
+            if (arp_current == i) {
+                sound_off(i);
+                arp_current = -1;
+            }
+        } else
+            sound_off(i);
+    }
 }
 
 static void midi_in(void)
@@ -359,9 +491,68 @@ static void midi_in(void)
             note_on((int32_t)d1, d2);
         else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u)
             note_off((int32_t)d1);
-        else if ((st & 0xF0u) == 0xB0u && d1 == 1u) {   /* mod wheel: COLOR */
-            set.color = (int8_t)((int32_t)d2 * 20 / 127 - 10);
-            apply_params();
+        else if ((st & 0xF0u) == 0xB0u) {
+            /* MIDI Grapher link. Bipolar and percent controls use
+               rounded scaling, so 0, 64 and 127 land on the low
+               end, the middle and the high end of each range. */
+            uint32_t cc = d1, v = d2 & 0x7Fu;
+            if (cc == 1u) {              /* mod wheel: COLOR, as before */
+                set.color = (int8_t)((int32_t)v * 20 / 127 - 10);
+                set_dirty = 1;
+                apply_params();
+                midi_redraw = 1;
+            } else if (cc >= 20u && cc <= 51u) {
+                sel_partial = (uint8_t)(cc - 20u);
+                user_preset.level[sel_partial] = (float)v / 127.0f;
+                mark_edited_light();
+                midi_redraw = 1;
+            } else if (cc >= 52u && cc <= 67u) {
+                env_bp = (uint8_t)(cc - 52u);
+                user_preset.env[env_bp] = (float)v / 127.0f;
+                mark_edited_light();
+                midi_redraw = 1;
+            } else if (cc == 70u) {      /* COLOR -10..+10 */
+                set.color = (int8_t)(((int32_t)v * 20 + 63) / 127 - 10);
+                set_dirty = 1;
+                apply_params();
+                midi_redraw = 1;
+            } else if (cc == 71u) {      /* TIME -4..+4 steps */
+                set.time_steps = (int8_t)(((int32_t)v * 8 + 63) / 127 - 4);
+                set_dirty = 1;
+                apply_params();
+                midi_redraw = 1;
+            } else if (cc == 72u) {      /* MORPH 0..100 */
+                set.morph = (uint8_t)(((int32_t)v * 100 + 63) / 127);
+                set_dirty = 1;
+                rebuild_eff();
+                midi_redraw = 1;
+            } else if (cc == 73u) {      /* NOISE 0..100 */
+                set.noise = (uint8_t)(((int32_t)v * 100 + 63) / 127);
+                set_dirty = 1;
+                apply_params();
+                midi_redraw = 1;
+            } else if (cc == 74u) {      /* GENERATE trigger */
+                if (v >= 64u) {
+                    generate_with_seed(cc_seed);
+                    midi_msg = MIDI_MSG_GENERATE;
+                    midi_redraw = 1;
+                }
+            } else if (cc == 75u)        /* seed, low 7 bits */
+                cc_seed = (uint16_t)((cc_seed & ~0x7Fu) | v);
+            else if (cc == 76u)          /* seed, high 7 bits */
+                cc_seed = (uint16_t)((cc_seed & 0x7Fu) | (v << 7));
+            else if (cc == 77u) {        /* MUTATE trigger */
+                if (v >= 64u) {
+                    mutate_sound();
+                    midi_msg = MIDI_MSG_MUTATE;
+                    midi_redraw = 1;
+                }
+            } else if (cc == 78u) {      /* HOLD latch, set-state */
+                set_hold(v >= 64u);      /* 127 on, 0 off */
+                midi_msg = hold_on ? MIDI_MSG_HOLD_ON :
+                                     MIDI_MSG_HOLD_OFF;
+                midi_redraw = 1;
+            }
         }
     }
 }
@@ -386,7 +577,7 @@ static void scheduler(uint32_t n)
             int32_t step = step_samples(set.arp_tempo);
             arp_count += step;
             for (i = 0; i < 128 && count < 16; i++)
-                if (held[i]) notes[count++] = i;
+                if (held[i] || latched[i]) notes[count++] = i;
             if (!count) {
                 arp_step = 0;
                 break;
@@ -450,7 +641,11 @@ void app_panic(void)
     arp_current = -1;
     seq_current = -1;
     seq_playing = 0;
-    for (i = 0; i < 128; i++) held[i] = 0;
+    hold_on = 0;                         /* HOME panic clears HOLD */
+    for (i = 0; i < 128; i++) {
+        held[i] = 0;
+        latched[i] = 0;
+    }
 }
 
 /* --------------------------------------------------------------- settings --- */
@@ -559,6 +754,17 @@ void app_init(void)
     seq_playing = 0;
     seq_current = -1;
     arp_current = -1;
+    hold_on = 0;
+    cc_seed = 0;
+    midi_redraw = 0;
+    midi_msg = MIDI_MSG_NONE;
+    {
+        int i;
+        for (i = 0; i < 128; i++) {
+            held[i] = 0;
+            latched[i] = 0;
+        }
+    }
     load_preset(1);
     apply_params();
     boot_splash_state.enabled = set.splash_on;
@@ -654,24 +860,9 @@ static void set_preset(int32_t p)
     load_preset(0);
     app_say("PRESET", PRESET_NAME[set.preset]);
 }
-static void generate_sound(void)
+static void generate_sound(void)         /* hold SEL: random seed */
 {
-    static uint32_t gen_count;
-    uint32_t h = plat_ms() * 2654435761u ^ (++gen_count * 2246822519u) ^
-                 engine.noise_state ^ (uint32_t)(last_note + 1) * 3266489917u;
-    uint16_t seed = (uint16_t)(1u + (h ^ (h >> 13)) % 9999u);
-    if (seed == set.gen_seed)
-        seed = (uint16_t)(seed % 9999u + 1u);
-    set.gen_seed = seed;
-    set.gen_active = 1;
-    set.edited = 0;
-    set.morph = 0;
-    set.morph_pair = set.preset;
-    set_dirty = 1;
-    page = PG_PLAY;
-    gen_make(seed, &gen_base);
-    user_preset = gen_base;
-    rebuild_eff();                       /* held notes take the new sound */
+    generate_with_seed(0);
     app_say("GENERATE", gen_name());
     ui.redraw = 1;
 }
@@ -1222,6 +1413,8 @@ static void draw(void)
     cv_text(124, 20, &FONT_XS, k4, C_GRAY);
     cv_text(8, 38, &FONT_XS,
             set_dirty ? "SAVE WAITING" : "SAVED", C_HI);
+    if (hold_on)
+        cv_text(104, 38, &FONT_XS, "HOLD", C_WHITE);
     if (last_note >= 0) {
         t[0] = 0;
         text_cat(t, "NOTE ");
@@ -1265,6 +1458,21 @@ void app_frame(void)
         ui.msg_until = 0;
         ui.redraw = 1;
     }
+    if (midi_msg != MIDI_MSG_NONE) {     /* raised by midi_in in render */
+        uint8_t msg = midi_msg;
+        midi_msg = MIDI_MSG_NONE;
+        if (msg == MIDI_MSG_GENERATE)
+            app_say("GENERATE", gen_name());
+        else if (msg == MIDI_MSG_MUTATE)
+            app_say("MUTATE", set.gen_active ? gen_name() :
+                    PRESET_NAME[set.preset]);
+        else
+            app_say("HOLD", msg == MIDI_MSG_HOLD_ON ? "ON" : "OFF");
+    }
+    if (midi_redraw) {
+        midi_redraw = 0;
+        ui.redraw = 1;                   /* spectrum and name follow CCs */
+    }
     if (ui.redraw) {
         ui.redraw = 0;
         draw();
@@ -1287,8 +1495,11 @@ void app_file_changed(uint32_t obj)
 #ifdef PLAT_HOST
 int app_expect(const char *what, int *got)
 {
-    int32_t held_count = 0, i;
-    for (i = 0; i < 128; i++) if (held[i]) held_count++;
+    int32_t held_count = 0, latched_count = 0, i;
+    for (i = 0; i < 128; i++) {
+        if (held[i]) held_count++;
+        if (latched[i] && !held[i]) latched_count++;
+    }
     if (!strcmp(what, "octave")) *got = set.octave;
     else if (!strcmp(what, "preset")) *got = set.preset;
     else if (!strcmp(what, "gen")) *got = set.gen_active;
@@ -1334,6 +1545,10 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "arp_tempo")) *got = set.arp_tempo;
     else if (!strcmp(what, "arp_gate")) *got = set.arp_gate;
     else if (!strcmp(what, "held")) *got = held_count;
+    else if (!strcmp(what, "hold")) *got = hold_on;
+    else if (!strcmp(what, "latched")) *got = latched_count;
+    else if (!strcmp(what, "edited")) *got = set.edited;
+    else if (!strcmp(what, "cc_seed")) *got = cc_seed;
     else if (!strcmp(what, "seq")) *got = seq_playing;
     else if (!strcmp(what, "seq_len")) *got = seq_len;
     else if (!strcmp(what, "seq_tempo")) *got = set.seq_tempo;

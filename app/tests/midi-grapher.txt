@@ -1,0 +1,258 @@
+# Technos Acxel-1 0.1.6: MIDI Grapher link, CC map, GENERATE seed,
+# MUTATE and HOLD latch. CC numbers in hex: 14-33 partials 1-32,
+# 34-43 envelope points 1-16, 46 COLOR, 47 TIME, 48 MORPH, 49 NOISE,
+# 4A GENERATE, 4B seed low, 4C seed high, 4D MUTATE, 4E HOLD.
+wait 4300
+expect splash_done 1
+expect page 0
+expect gen 0
+expect hold 0
+expect latched 0
+expect spec_sum 670
+expect env_sum 490
+# a held note takes every CC edit live
+midi 90 3C 64
+wait 30
+expect note 60
+expect held 1
+# partial levels: partial 1 full, partial 2 silent, partial 32 half
+midi B0 14 7F
+midi B0 15 00
+midi B0 33 40
+wait 30
+expect partial 32
+expect amp_level 50
+expect spec_sum 665
+expect edited 1
+expect dirty 1
+midi B0 14 7F
+wait 30
+expect partial 1
+expect amp_level 100
+shot midi-partials.png
+# envelope points 1, 4 and 16
+midi B0 34 40
+midi B0 37 7F
+midi B0 43 00
+wait 30
+expect env_bp 16
+expect env_level 0
+expect env_sum 574
+# COLOR, TIME, MORPH, NOISE, with both ends of the bipolar ranges
+midi B0 46 00
+wait 30
+expect color -10
+midi B0 46 7F
+wait 30
+expect color 10
+midi B0 46 40
+wait 30
+expect color 0
+midi B0 47 00
+wait 30
+expect time -4
+midi B0 47 7F
+wait 30
+expect time 4
+midi B0 47 40
+wait 30
+expect time 0
+midi B0 47 5F
+wait 30
+expect time 2
+midi B0 48 40
+wait 30
+expect morph 50
+midi B0 49 1A
+wait 30
+expect noise 20
+# CC1 mod wheel still drives COLOR
+midi B0 01 7F
+wait 30
+expect color 10
+midi B0 46 40
+wait 30
+expect color 0
+# seed 1234: low 7 bits 52 hex, high 7 bits 09. Below 64 no trigger.
+midi B0 4B 52
+midi B0 4C 09
+wait 30
+expect cc_seed 1234
+midi B0 4A 3F
+wait 30
+expect gen 0
+peakreset
+wav midi-generate-held.wav
+midi B0 4A 40
+wait 30
+expect gen 1
+expect gen_seed 1234
+expect edited 0
+expect morph 0
+expect spec_sum 211
+expect env_sum 609
+wait 800
+wavstop
+expect peak_db_min -30
+expect peak_db_max -3
+shot midi-generate.png
+# MUTATE: below 64 nothing, at 127 the spectrum moves, noise stays
+midi B0 4D 3F
+wait 30
+expect spec_sum 211
+midi B0 4D 7F
+wait 30
+expect spec_sum 217
+expect env_sum 607
+expect noise 20
+expect edited 1
+expect gen 1
+expect gen_seed 1234
+shot midi-mutate.png
+# HOLD latch: note held when latched keeps sounding after note-off
+midi 80 3C 00
+wait 100
+midi 90 40 64
+wait 30
+expect note 64
+expect held 1
+midi B0 4E 00
+wait 30
+expect hold 0
+midi B0 4E 7F
+wait 30
+expect hold 1
+expect latched 0
+midi 80 40 00
+wait 30
+expect held 0
+expect latched 1
+expect note 64
+peakreset
+wav midi-hold-latched.wav
+wait 600
+wavstop
+expect peak_db_min -30
+expect latched 1
+# 0.1.6: parked envelope sustains past any envelope duration, no fade
+peakreset
+wav midi-hold-sustain.wav
+wait 6000
+wavstop
+expect peak_db_min -30
+expect peak_db_max -3
+expect latched 1
+shot midi-hold.png
+# CC78 is set-state: 0 turns HOLD off and releases the latched note
+midi B0 4E 7F
+wait 30
+expect hold 1
+expect latched 1
+midi B0 4E 00
+wait 30
+expect hold 0
+expect latched 0
+expect note -1
+midi B0 4E 00
+wait 30
+expect hold 0
+expect latched 0
+# a note played while HOLD is on latches at note-off too
+midi B0 4E 7F
+wait 30
+expect hold 1
+midi 90 43 64
+wait 30
+midi 80 43 00
+wait 30
+expect held 0
+expect latched 1
+midi B0 4E 00
+wait 30
+expect hold 0
+expect latched 0
+# HOME panic clears HOLD and the latched note
+midi B0 4E 7F
+wait 30
+midi 90 3C 64
+wait 30
+midi 80 3C 00
+wait 30
+expect hold 1
+expect latched 1
+tap HOME
+wait 30
+expect hold 0
+expect latched 0
+expect note -1
+expect page 0
+# SAVE keeps the CC edits, the seed and the parameters over reboot
+tap SAVE
+wait 30
+expect dirty 0
+reboot
+wait 4300
+expect splash_done 1
+expect gen 1
+expect gen_seed 1234
+expect edited 1
+expect spec_sum 217
+expect env_sum 607
+expect color 0
+expect time 2
+expect morph 0
+expect noise 20
+expect hold 0
+expect latched 0
+shot midi-after-reboot.png
+# seed unset after reboot: CC74 alone generates a random seed
+expect cc_seed 0
+midi B0 4A 7F
+wait 30
+expect gen 1
+expect gen_seed >0
+# back to the known seed so the level checks below are stable
+midi B0 4B 52
+midi B0 4C 09
+midi B0 4A 7F
+wait 30
+expect gen_seed 1234
+expect spec_sum 211
+midi 90 3C 64
+peakreset
+wav midi-after-reboot.wav
+wait 800
+wavstop
+expect peak_db_min -30
+midi 80 3C 00
+wait 100
+# HOLD feeds the arpeggiator: a latched note keeps climbing alone
+tap HOME
+wait 30
+tap ARP
+wait 30
+expect arp 1
+midi 90 3C 64
+wait 30
+midi B0 4E 7F
+wait 30
+expect hold 1
+midi 80 3C 00
+wait 30
+expect held 0
+expect latched 1
+peakreset
+wav midi-hold-arp.wav
+wait 700
+wavstop
+expect peak_db_min -40
+midi B0 4E 00
+wait 30
+expect hold 0
+expect latched 0
+tap ARP
+wait 30
+expect arp 0
+tap HOME
+wait 30
+expect page 0

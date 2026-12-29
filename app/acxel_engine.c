@@ -175,6 +175,7 @@ static void voice_control(AcxelEngine *e, AcxelVoice *v) {
     if (dur < 0.05f) dur = 0.05f;
     v->env_rate = 1.0f / (dur * e->sample_rate);
     if (v->releasing) v->env_rate *= 4.0f;
+    if (v->held && !v->releasing) v->env_rate = 0.0f; /* parked */
     /* decay of partial i is base^i: one expf, then multiplies */
     float base = fm_expf(-p->decay_power * v->env_pos * 0.35f);
     float decay = 1.0f;
@@ -187,8 +188,15 @@ static void voice_control(AcxelEngine *e, AcxelVoice *v) {
         if (target > 0.00003f || v->amp_now[i] > 0.00003f)
             v->plist[v->pcount++] = (uint8_t)i;
     }
-    float env_next = env_at(p, v->env_pos + v->env_rate * CTRL_BLOCK);
-    v->env_step = (env_next - v->env_now) * (1.0f / CTRL_BLOCK);
+    if (v->held && !v->releasing) {
+        /* glide to sustain over about 120 ms, no level jump */
+        float k = CTRL_BLOCK / (0.120f * e->sample_rate);
+        v->env_step = (v->env_sustain - v->env_now) * k *
+                      (1.0f / CTRL_BLOCK);
+    } else {
+        float env_next = env_at(p, v->env_pos + v->env_rate * CTRL_BLOCK);
+        v->env_step = (env_next - v->env_now) * (1.0f / CTRL_BLOCK);
+    }
     if (v->releasing) {
         float step = CTRL_BLOCK / (0.025f * e->sample_rate);
         v->fade_step = -(step < v->fade ? step : v->fade) *
@@ -221,7 +229,25 @@ void acxel_note_off(AcxelEngine *e, float freq) {
     for (int i = 0; i < ACXEL_MAX_VOICES; i++) {
         AcxelVoice *v = &e->voices[i];
         if (v->active && v->freq > freq * 0.99f && v->freq < freq * 1.01f)
-            v->releasing = 1;
+            { v->releasing = 1; v->held = 0; }
+    }
+}
+
+void acxel_voice_hold(AcxelEngine *e, float freq, int on) {
+    for (int i = 0; i < ACXEL_MAX_VOICES; i++) {
+        AcxelVoice *v = &e->voices[i];
+        if (!v->active || v->freq <= freq * 0.99f ||
+            v->freq >= freq * 1.01f)
+            continue;
+        if (on && !v->releasing) {
+            v->held = 1;
+            /* sustain near where it already is: no jump either way */
+            float lvl = v->env_now;
+            if (lvl < 0.45f) lvl = 0.45f;
+            if (lvl > 0.85f) lvl = 0.85f;
+            v->env_sustain = lvl;
+        } else
+            v->held = 0;
     }
 }
 
@@ -260,8 +286,8 @@ static void control_tick(AcxelEngine *e) {
         AcxelVoice *v = &e->voices[vi];
         if (!v->active) continue;
         if (v->releasing && v->fade <= 0.001f) { v->active = 0; continue; }
-        if (v->env_pos >= 1.02f ||
-            (v->env_pos >= 1.0f && v->env_now < 0.001f)) {
+        if (!v->held && (v->env_pos >= 1.02f ||
+            (v->env_pos >= 1.0f && v->env_now < 0.001f))) {
             v->active = 0;
             continue;
         }

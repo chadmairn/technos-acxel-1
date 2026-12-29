@@ -142,3 +142,30 @@ Same installer page https://spc-ilab.xyz/acxel-install/ , refresh it, title shou
 - [ ] Like one, press SAVE, power off and on: same GEN number, same sound.
 - [ ] Turn PRESET: back to a factory sound, GEN name gone.
 - [ ] Five minutes of playing: no freezes, single notes and chords as clean as 0.1.3.
+
+## Update 0.1.5, Grapher drives the FM-1 (2026-12-28)
+
+Why: in the Chrome test the sequence sounded on the FM-1 but drawing sounded in Chrome, because the page only listened to MIDI and the firmware only listened to the mod wheel. Now they talk both ways.
+
+Flash first: same installer page https://spc-ilab.xyz/acxel-install/ , refresh it, status should read "Technos Acxel-1 0.1.5", press Install the same way. Identity FM-1_87000105. Rollbacks 0.1.2 to 0.1.4 stay on the server.
+
+### Chrome test, plain steps
+
+1. FM-1 on, USB-C into the Alienware, plain TRS headphones in the FM-1.
+2. Play a few notes on the FM-1, press SEQ so they loop. Sound from the FM-1, hands free.
+3. Chrome: open https://spc-ilab.xyz/mini-acxel/ and scroll to the Keys panel. Click Connect MIDI, allow MIDI when Chrome asks.
+4. Under MIDI OUTPUT, choose the FM-1 (it may already be chosen). Keep FM-1 sound only ticked: the page goes silent on purpose, all sound comes from the FM-1.
+5. Draw across the red bars. The looping sequence changes timbre as you draw, and the FM-1 screen bars move too.
+6. Tap GENERATE, then MUTATE, while the sequence loops. New sounds from the FM-1, GEN name on its screen.
+7. Drag COLOR, TIME, MORPH and NOISE. Each one moves the FM-1 sound.
+8. HOLD: play a chord on the FM-1 keys, tap HOLD in Chrome, let go of the keys. The chord keeps ringing while you draw. Tap HOLD again to release.
+9. Like a sound? Press SAVE on the FM-1. Power off and on: it comes back.
+
+If drawing still sounds in Chrome, check two things: MIDI OUTPUT says the FM-1 (not No MIDI output), and FM-1 sound only is ticked. If the FM-1 does not follow at all, confirm the installer status said 0.1.5 before you pressed Install, and that no other MIDI program is holding the FM-1.
+
+CC map for other controllers: CC20-51 partials 1-32, CC52-67 envelope 1-16, CC70 COLOR, CC71 TIME, CC72 MORPH, CC73 NOISE, CC74 GENERATE (seed in CC75 and CC76 first), CC77 MUTATE, CC78 HOLD (127 on, 0 off), CC1 mod wheel COLOR.
+
+## Update 0.1.6, HOLD sustain in firmware (2026-12-29)
+
+Flash: installer https://spc-ilab.xyz/acxel-install/ , refresh, status "Technos Acxel-1 0.1.6", Install. Identity FM-1_87000106. Rollback: 0.1.5 package stays on the server and in app/build.
+Test: iPad bridge or Chrome Grapher, chord, HOLD, let go, wait 10 seconds, draw. Chord keeps ringing at steady level, no glitch, no retrigger breath. HOLD again releases. Companion keeper removed; on 0.1.5 HOLD still latches but fades.

@@ -1,0 +1,2774 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Technos Acxel-1</title>
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      :root {
+        --bg: #0e0202;
+        --panel: #1c0606;
+        --panel-2: #270909;
+        --edge: #631c16;
+        --edge-soft: #40120e;
+        --red: #ff2e1f;
+        --red-hot: #ff9a86;
+        --red-deep: #e01a0d;
+        --red-dim: #9c2b1f;
+        --ink: #f7e6e0;
+        --ink-dim: #d3a79d;
+        --ink-faint: #a87a70;
+        --key-white: #f1e4dd;
+        --key-white-edge: #c4a49a;
+        --key-black: #170404;
+      }
+      html { background: var(--bg); }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(1200px 500px at 50% -10%, rgba(255,45,30, 0.10), transparent 60%),
+          var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button { font: inherit; color: inherit; cursor: pointer; }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 14px 14px 28px; }
+
+      /* ---------- top strip ---------- */
+      .topstrip {
+        display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+        padding: 4px 2px 12px;
+      }
+      .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+      .brand .name {
+        font-size: 20px; font-weight: 700; letter-spacing: 0.14em; color: var(--red-hot);
+        text-shadow: 0 0 14px rgba(255,55,35, 0.45);
+        white-space: nowrap;
+      }
+      .brand .sub {
+        font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-dim);
+        white-space: nowrap;
+      }
+      .status {
+        margin-left: auto; display: flex; align-items: center; gap: 8px;
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 12px; color: var(--ink-dim);
+      }
+      .led {
+        width: 10px; height: 10px; border-radius: 50%; flex: none;
+        background: #4d100c; box-shadow: inset 0 0 2px rgba(0,0,0,.8);
+      }
+      .led.on { background: var(--red); box-shadow: 0 0 10px rgba(255,46,31,.9), 0 0 3px rgba(255,46,31,1); }
+      .vol { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: .18em; color: var(--ink-dim); }
+      .vol input { width: 96px; }
+
+      /* ---------- panels ---------- */
+      .panel {
+        background: linear-gradient(180deg, var(--panel-2), var(--panel));
+        border: 1px solid var(--edge-soft);
+        border-radius: 14px;
+        padding: 14px;
+        box-shadow: inset 0 1px 0 rgba(255,140,120, 0.07), 0 10px 30px rgba(0,0,0,.45);
+      }
+      .panel + .panel { margin-top: 12px; }
+      .panel-head {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+      }
+      .panel-title {
+        font-size: 11px; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase;
+        color: var(--red);
+      }
+      .panel-note { font-size: 12.5px; color: var(--ink-dim); }
+      .panel-head .spacer { margin-left: auto; }
+
+      /* ---------- presets ---------- */
+      .presets { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+      .preset-btn {
+        min-height: 52px; padding: 8px 6px; border-radius: 10px;
+        background: #170505; border: 1px solid var(--edge-soft);
+        color: var(--ink-dim); font-size: 14px; font-weight: 600;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+        transition: border-color .15s, color .15s, background .15s;
+      }
+      .preset-btn .dot {
+        width: 7px; height: 7px; border-radius: 50%; background: #471511;
+      }
+      .preset-btn:hover { border-color: var(--edge); color: var(--ink); }
+      .preset-btn.active {
+        color: var(--red-hot); border-color: var(--red-dim);
+        background: linear-gradient(180deg, #3d0f0b, #240705);
+        box-shadow: 0 0 0 1px rgba(255,46,31,.15), inset 0 0 18px rgba(255,45,30,.12);
+      }
+      .preset-btn.active .dot { background: var(--red); box-shadow: 0 0 8px rgba(255,46,31,.95); }
+      .preset-desc {
+        margin: 11px 2px 0; font-size: 14px; line-height: 1.45; color: var(--ink-dim); min-height: 20px;
+      }
+      .preset-desc strong { color: var(--ink); font-weight: 600; }
+
+      /* ---------- generate / mutate ---------- */
+      .gen-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+      .gen-btn, .mut-btn {
+        touch-action: manipulation; user-select: none; -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .gen-btn {
+        flex: 1 1 170px; min-height: 54px; padding: 10px 18px; border-radius: 10px;
+        background: linear-gradient(180deg, #e82617, #a81208);
+        border: 1px solid #ff6a55; color: #fff3ef;
+        font-size: 16px; font-weight: 800; letter-spacing: .06em;
+        box-shadow: 0 4px 16px rgba(200,20,10,.35), inset 0 1px 0 rgba(255,190,170,.5);
+      }
+      .gen-btn:hover { background: linear-gradient(180deg, #f5311f, #b8150a); }
+      .gen-btn small { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: #ffd9cf; }
+      .mut-btn {
+        flex: 1 1 140px; min-height: 54px; padding: 10px 18px; border-radius: 10px;
+        background: linear-gradient(180deg, #3d0f0b, #240705);
+        border: 1px solid var(--red-dim); color: var(--red-hot);
+        font-size: 16px; font-weight: 800; letter-spacing: .06em;
+        box-shadow: inset 0 0 16px rgba(255,45,30,.10);
+      }
+      .mut-btn:hover { border-color: var(--red); color: #ffd9cf; }
+      .mut-btn small { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--ink-dim); }
+      .gen-name { flex: 1 1 150px; font-size: 13px; line-height: 1.45; color: var(--ink-dim); }
+      .gen-name strong { color: var(--red-hot); font-size: 15px; letter-spacing: .04em; }
+
+      /* ---------- main split ---------- */
+      .split { display: grid; grid-template-columns: 1fr 330px; gap: 12px; margin-top: 12px; }
+      .split .panel { margin-top: 0; }
+
+      canvas.grapher {
+        display: block; width: 100%; border-radius: 10px;
+        background: radial-gradient(600px 300px at 50% 110%, rgba(255,40,25,.10), transparent 65%), #150303;
+        border: 1px solid #33100c;
+        touch-action: none; cursor: crosshair;
+      }
+      #spectrum { height: 320px; }
+      #envelope { height: 168px; }
+      .axis {
+        display: flex; justify-content: space-between; margin-top: 7px;
+        font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--ink-faint);
+      }
+      .small-btn {
+        min-height: 38px; padding: 6px 14px; border-radius: 9px;
+        background: #170505; border: 1px solid var(--edge-soft); color: var(--ink-dim);
+        font-size: 13px; font-weight: 600;
+      }
+      .small-btn:hover { color: var(--ink); border-color: var(--edge); }
+      .small-btn[aria-pressed="true"] {
+        color: var(--red-hot); border-color: var(--red-dim);
+        box-shadow: inset 0 0 14px rgba(255,45,30,.14);
+      }
+      .hold-btn {
+        touch-action: manipulation; user-select: none; -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 44px; padding: 8px 18px; font-size: 15px; font-weight: 800;
+        letter-spacing: .08em; border-color: var(--red-dim); color: var(--red-hot);
+      }
+      .hold-btn[aria-pressed="true"] {
+        background: linear-gradient(180deg, #e82617, #a81208); color: #fff3ef;
+        border-color: #ff6a55; box-shadow: 0 0 18px rgba(255,45,30,.45);
+      }
+      .panic-btn { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+      .hold-status { font-size: 13px; color: var(--ink-dim); }
+      .hold-status.on { color: var(--red-hot); font-weight: 700; }
+
+      /* ---------- sliders ---------- */
+      .ctl { padding: 9px 0 11px; border-bottom: 1px solid #33100c; }
+      .ctl:last-child { border-bottom: none; padding-bottom: 2px; }
+      .ctl-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+      .ctl-label { font-size: 12px; font-weight: 700; letter-spacing: .22em; color: var(--red); }
+      .ctl-hint { font-size: 12px; color: var(--ink-faint); }
+      .ctl-val {
+        margin-left: auto; font-family: ui-monospace, Menlo, Consolas, monospace;
+        font-size: 13px; color: var(--red-hot); white-space: nowrap;
+      }
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none;
+        width: 100%; height: 40px; background: transparent; margin: 0; cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px; border-radius: 3px;
+        background:
+          repeating-linear-gradient(90deg, rgba(255,70,50,.28) 0 1px, transparent 1px 10%),
+          linear-gradient(180deg, #150303, #33100c);
+        border: 1px solid #471813;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; appearance: none;
+        width: 26px; height: 34px; margin-top: -15px; border-radius: 6px;
+        background: linear-gradient(180deg, #5a1a14, #2b0a07 55%, #1c0605);
+        border: 1px solid var(--red-dim);
+        box-shadow: 0 2px 8px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,170,150,.35);
+        position: relative;
+      }
+      input[type="range"]::-moz-range-track {
+        height: 6px; border-radius: 3px; background: #33100c; border: 1px solid #471813;
+      }
+      input[type="range"]::-moz-range-thumb {
+        width: 24px; height: 32px; border-radius: 6px;
+        background: linear-gradient(180deg, #5a1a14, #2b0a07 55%, #1c0605);
+        border: 1px solid var(--red-dim);
+      }
+      .vol input[type="range"] { height: 32px; }
+      .morph-row { display: flex; gap: 8px; margin-top: 2px; }
+      .morph-slot {
+        flex: 1; min-height: 44px; border-radius: 9px; padding: 6px 8px;
+        background: #170505; border: 1px solid var(--edge-soft); color: var(--ink-dim);
+        font-size: 12.5px; line-height: 1.3; text-align: center;
+      }
+      .morph-slot b { display: block; font-size: 11px; letter-spacing: .2em; color: var(--red); }
+      .morph-slot:hover { border-color: var(--edge); color: var(--ink); }
+      .morph-slot.flash { border-color: var(--red); color: var(--red-hot); }
+
+      /* ---------- keyboard ---------- */
+      .keys { position: relative; display: flex; height: 158px; user-select: none; -webkit-user-select: none; }
+      .white-key {
+        flex: 1; position: relative; border: 1px solid var(--key-white-edge); border-top: none;
+        background: linear-gradient(180deg, #faf0ea, var(--key-white) 70%, #e3c9bf);
+        border-radius: 0 0 7px 7px; padding: 0; min-height: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+        padding-bottom: 9px; gap: 2px; touch-action: none;
+      }
+      .white-key:first-child { border-radius: 7px 0 7px 7px; }
+      .white-key:last-child { border-radius: 0 7px 7px 7px; }
+      .white-key .note { font-size: 12px; font-weight: 700; color: #7c332a; }
+      .white-key .kbd {
+        font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #b07a6e;
+        border: 1px solid #d8b3a8; border-radius: 4px; padding: 1px 5px; background: rgba(255,255,255,.35);
+      }
+      .white-key.down { background: linear-gradient(180deg, #ff8a70, #f43a26 75%, #c91408); }
+      .black-key {
+        position: absolute; top: 0; width: 7.2%; height: 62%; z-index: 2;
+        transform: translateX(-50%);
+        background: linear-gradient(180deg, #381210, var(--key-black) 75%);
+        border: 1px solid #000; border-top: none; border-radius: 0 0 6px 6px;
+        padding: 0 0 7px; min-height: 0;
+        display: flex; align-items: flex-end; justify-content: center; touch-action: none;
+        box-shadow: 0 6px 10px rgba(0,0,0,.55);
+      }
+      .black-key .kbd {
+        font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--red-dim);
+      }
+      .black-key.down { background: linear-gradient(180deg, #a81e12, #6e0f08 80%); }
+      .black-key.down .kbd { color: var(--red-hot); }
+      .octave-readout {
+        font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: var(--red-hot);
+        min-width: 74px; text-align: center;
+      }
+
+      .foot {
+        margin-top: 14px; padding: 0 4px; font-size: 13px; line-height: 1.55; color: var(--ink-faint);
+      }
+      .foot b { color: var(--ink-dim); font-weight: 600; }
+      kbd {
+        font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--ink-dim);
+        border: 1px solid var(--edge); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px;
+        background: #1c0606;
+      }
+
+
+      /* ---------- red faceplate, after the original Grapher ---------- */
+      .topstrip {
+        background: linear-gradient(180deg, #a3160e, #6d0d08);
+        border: 1px solid #c22a1e; border-radius: 14px;
+        padding: 12px 14px; margin-bottom: 12px;
+        box-shadow: inset 0 1px 0 rgba(255,180,160,.35), 0 10px 30px rgba(0,0,0,.45);
+      }
+      .brand .name { color: #fff0ea; text-shadow: 0 1px 0 rgba(60,0,0,.6), 0 0 16px rgba(255,90,60,.55); }
+      .brand .sub { color: #ffc9bc; }
+      .status { color: #ffd9cf; }
+      .vol { color: #ffd9cf; }
+      .led { background: #4d0d08; }
+      .led.on { background: #ffe2d8; box-shadow: 0 0 10px rgba(255,190,170,.95), 0 0 3px rgba(255,220,205,1); }
+
+      /* ---------- WAV loader ---------- */
+      .wav-panel.dragging {
+        border-color: var(--red);
+        box-shadow: 0 0 0 2px rgba(255,46,31,.4), inset 0 0 24px rgba(255,45,30,.14);
+      }
+      .wav-body { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }
+      .wav-drop {
+        border: 1.5px dashed #7a241c; border-radius: 12px; padding: 16px 14px;
+        text-align: center; background: rgba(255,46,31,.05);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      }
+      .wav-drop input[type="file"] {
+        position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden;
+      }
+      .wav-choose {
+        display: inline-flex; align-items: center; min-height: 50px; padding: 10px 22px;
+        border-radius: 10px; cursor: pointer;
+        background: linear-gradient(180deg, #e82617, #a81208);
+        border: 1px solid #ff6a55; color: #fff3ef;
+        font-size: 15px; font-weight: 700; letter-spacing: .03em;
+        box-shadow: 0 4px 16px rgba(200,20,10,.35), inset 0 1px 0 rgba(255,190,170,.5);
+      }
+      .wav-choose:hover { background: linear-gradient(180deg, #f5311f, #b8150a); }
+      .wav-drop input[type="file"]:focus-visible + .wav-choose {
+        outline: 2px solid var(--red-hot); outline-offset: 3px;
+      }
+      .wav-drop p { margin: 0; }
+      .wav-or { font-size: 13px; color: var(--ink-dim); }
+      .wav-hint { font-size: 12.5px; line-height: 1.45; color: var(--ink-dim); }
+      .sample-box {
+        width: 100%; margin-top: 6px; padding-top: 12px;
+        border-top: 1px solid #4a1610;
+        display: flex; flex-direction: column; align-items: center; gap: 8px;
+      }
+      .sample-label { font-size: 12.5px; color: var(--ink-dim); }
+      .sample-label strong { color: var(--red-hot); font-weight: 600; }
+      .sample-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: 100%; }
+      .sample-btn {
+        flex: 1 1 180px; min-height: 50px; padding: 9px 14px; border-radius: 10px;
+        background: linear-gradient(180deg, #3d0f0b, #240705);
+        border: 1px solid var(--red-dim); color: var(--red-hot);
+        font-size: 14px; font-weight: 700; line-height: 1.3;
+        box-shadow: inset 0 0 16px rgba(255,45,30,.10);
+      }
+      .sample-btn small {
+        display: block; font-size: 11.5px; font-weight: 500; color: var(--ink-dim);
+      }
+      .sample-btn:hover { border-color: var(--red); color: #ffd9cf; }
+      .sample-btn:disabled { opacity: .5; cursor: wait; }
+      .wav-info { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+      .wav-status { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink); }
+      .wav-status strong { color: var(--red-hot); font-weight: 600; }
+      .wav-status.error { color: #ff9a86; }
+      .wav-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+      .wav-actions .small-btn { min-height: 44px; padding: 8px 16px; }
+      .small-btn:disabled { opacity: .42; cursor: not-allowed; }
+      .small-btn:disabled:hover { color: var(--ink-dim); border-color: var(--edge-soft); }
+      @media (max-width: 640px) {
+        .wav-body { grid-template-columns: 1fr; }
+      }
+
+      /* ---------- WAV disclosure (one line until opened) ---------- */
+      details.wav-panel { padding: 0; }
+      .wav-summary {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        min-height: 52px; padding: 12px 14px; cursor: pointer; list-style: none;
+      }
+      .wav-summary::-webkit-details-marker { display: none; }
+      .wav-summary:hover .panel-title { color: var(--red-hot); }
+      .wav-summary:focus-visible { outline: 2px solid var(--red-hot); outline-offset: -2px; border-radius: 14px; }
+      .wav-chevron { margin-left: auto; color: var(--red); font-size: 15px; transition: transform .18s; }
+      details.wav-panel[open] .wav-chevron { transform: rotate(180deg); }
+      details.wav-panel[open] .wav-summary { border-bottom: 1px solid var(--edge-soft); margin-bottom: 14px; }
+      details.wav-panel .wav-body { padding: 0 14px 14px; }
+
+      /* ---------- MIDI controller ---------- */
+      .midi-row {
+        display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px;
+        padding-top: 12px; border-top: 1px solid #33100c;
+      }
+      .midi-btn {
+        min-height: 46px; padding: 9px 18px; border-radius: 10px;
+        background: linear-gradient(180deg, #3d0f0b, #240705);
+        border: 1px solid var(--red-dim); color: var(--red-hot);
+        font-size: 14px; font-weight: 700;
+        box-shadow: inset 0 0 16px rgba(255,45,30,.10);
+      }
+      .midi-btn:hover { border-color: var(--red); color: #ffd9cf; }
+      .midi-btn.connected { border-color: var(--red); color: #ffd9cf; }
+      .midi-out-label {
+        display: flex; align-items: center; gap: 8px;
+        font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ink-dim);
+      }
+      .midi-out-select {
+        min-height: 46px; max-width: 240px; padding: 8px 10px; border-radius: 10px;
+        background: #170505; border: 1px solid var(--edge-soft); color: var(--ink);
+        font: inherit; font-size: 14px; font-weight: 600; letter-spacing: normal;
+      }
+      .midi-out-select:hover { border-color: var(--edge); }
+      .fm1-only {
+        display: flex; align-items: center; gap: 8px; min-height: 46px;
+        font-size: 14px; font-weight: 600; color: var(--ink-dim); cursor: pointer;
+      }
+      .fm1-only input { width: 20px; height: 20px; margin: 0; accent-color: var(--red); cursor: pointer; }
+      .midi-status { flex: 1 1 260px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
+      .midi-status strong { color: var(--red-hot); font-weight: 600; }
+      .bridge-row {
+        display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px;
+        padding-top: 12px; border-top: 1px solid #33100c;
+      }
+      .bridge-ip {
+        min-height: 46px; width: 170px; padding: 8px 10px; border-radius: 10px;
+        background: #170505; border: 1px solid var(--edge-soft); color: var(--ink);
+        font: inherit; font-size: 15px; font-weight: 600;
+      }
+      .bridge-status { flex: 1 1 240px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-dim); }
+      .bridge-status strong { color: var(--red-hot); font-weight: 600; }
+
+      @media (max-width: 920px) {
+        .split { grid-template-columns: 1fr; }
+        #spectrum { height: 280px; }
+      }
+      @media (max-width: 640px) {
+        .wrap { padding: 10px 10px 24px; }
+        .presets { grid-template-columns: repeat(3, 1fr); }
+        .brand .sub { display: none; }
+        .status { order: 3; margin-left: 0; width: 100%; }
+        #spectrum { height: 236px; }
+        #envelope { height: 140px; }
+        .keys { height: 128px; }
+        .white-key .kbd { display: none; }
+        .black-key .kbd { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="topstrip">
+        <div class="brand">
+          <span class="name">Technos Acxel-1</span>
+          <span class="sub">Resynthesizer prototype</span>
+        </div>
+        <div class="status"><span class="led" id="engineLed"></span><span id="engineStatus">Tap a key to wake the engine</span></div>
+        <label class="vol">VOL <input type="range" id="volume" min="0" max="100" value="80" aria-label="Master volume" /></label>
+      </div>
+
+      <div class="split">
+        <section class="panel" aria-label="Spectrum Grapher">
+          <div class="panel-head">
+            <span class="panel-title">Grapher · Spectrum</span>
+            <span class="panel-note">Drag to draw partial levels</span>
+            <span class="spacer"></span>
+            <button class="small-btn hold-btn" id="holdBtnGrapher" aria-pressed="false" title="Latch the last chord so it rings hands-free while you draw">HOLD</button>
+            <button class="small-btn" id="auditionBtn" aria-pressed="true" title="Sound a drone note while you draw, when nothing else is ringing">Hear drawing (drone)</button>
+            <button class="small-btn" id="slopeBtn">Slope</button>
+            <button class="small-btn" id="clearBtn">Clear</button>
+          </div>
+          <canvas class="grapher" id="spectrum" role="img"
+            aria-label="Spectrum grid of 32 partials. Drag with mouse or finger to draw partial levels."></canvas>
+          <div class="axis"><span>partial 1 · fundamental</span><span>8</span><span>16</span><span>24</span><span>32</span></div>
+        </section>
+
+        <section class="panel" aria-label="Controls">
+          <div class="ctl">
+            <div class="ctl-head"><span class="ctl-label">TIME</span><span class="ctl-hint">envelope journey, pitch stays</span><span class="ctl-val" id="timeVal"></span></div>
+            <input type="range" id="time" min="-100" max="100" value="0" aria-label="Time stretch" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-head"><span class="ctl-label">COLOR</span><span class="ctl-hint">spectral tilt</span><span class="ctl-val" id="colorVal"></span></div>
+            <input type="range" id="color" min="-100" max="100" value="0" aria-label="Color, spectral tilt dark to bright" />
+          </div>
+          <div class="ctl">
+            <div class="ctl-head"><span class="ctl-label">MORPH</span><span class="ctl-hint">A melts into B</span><span class="ctl-val" id="morphVal"></span></div>
+            <input type="range" id="morph" min="0" max="100" value="0" aria-label="Morph between A and B" />
+            <div class="morph-row">
+              <button class="morph-slot" id="setA"><b>SET A</b><span id="labelA"></span></button>
+              <button class="morph-slot" id="setB"><b>SET B</b><span id="labelB"></span></button>
+            </div>
+          </div>
+          <div class="ctl">
+            <div class="ctl-head"><span class="ctl-label">NOISE</span><span class="ctl-hint">breath, bow, beak residual</span><span class="ctl-val" id="noiseVal"></span></div>
+            <input type="range" id="noise" min="0" max="100" value="10" aria-label="Noise residual amount" />
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" aria-label="Presets">
+        <div class="panel-head">
+          <span class="panel-title">Resyntheses</span>
+          <span class="panel-note">32 sine partials per voice, drawn as spectra</span>
+        </div>
+        <div class="presets" id="presets"></div>
+        <p class="preset-desc" id="presetDesc"></p>
+      </section>
+
+      <section class="panel" aria-label="Generate a sound">
+        <div class="panel-head">
+          <span class="panel-title">Generate</span>
+          <span class="panel-note">a fresh musical spectrum and envelope, drawn for you</span>
+        </div>
+        <div class="gen-row">
+          <button class="gen-btn" id="generateBtn">GENERATE<small>new random sound, hold a chord and keep tapping</small></button>
+          <button class="mut-btn" id="mutateBtn">MUTATE<small>nudge the current sound sideways</small></button>
+          <p class="gen-name" id="genName">No generated sound yet. Tap <strong>GENERATE</strong>, then draw on the Grapher to edit it, or capture it as morph A or B.</p>
+        </div>
+      </section>
+
+      <details class="panel wav-panel" id="wavPanel">
+        <summary class="wav-summary">
+          <span class="panel-title">Add a WAV file</span>
+          <span class="panel-note" id="wavSummaryNote">your own recording, or a song excerpt sample</span>
+          <span class="wav-chevron" aria-hidden="true">&#9662;</span>
+        </summary>
+        <div class="wav-body">
+          <div class="wav-drop">
+            <input type="file" id="wavInput" accept=".wav,.wave,audio/*" aria-label="Choose a WAV file" />
+            <label class="wav-choose" for="wavInput">Choose a WAV file</label>
+            <p class="wav-or">or drag and drop it anywhere on this panel</p>
+            <p class="wav-hint">Best: one note, one voice, one hen, about half a second to 4 seconds.
+              The file stays in this browser, nothing is uploaded.</p>
+            <div class="sample-box">
+              <p class="sample-label">No WAV handy? <strong>Try a sample</strong> from the AI Concert Venue songs.
+                Each is a 4-second excerpt, since the analyzer works best on a short single sound,
+                not a whole song.</p>
+              <div class="sample-row">
+                <button class="sample-btn" id="samplePondBtn">Try: Music Box Pond excerpt
+                  <small>4 seconds from the song, analyzed live</small></button>
+                <button class="sample-btn" id="sampleCalmBtn">Try: Calm Weather excerpt
+                  <small>4 seconds from Calm Weather, Brain and FM</small></button>
+              </div>
+            </div>
+          </div>
+          <div class="wav-info">
+            <p class="wav-status" id="wavStatus">No file loaded yet. Tap a sample excerpt, load your own
+              recording, or just play the six factory resyntheses above. Whatever loads, you play it
+              from the keys at any pitch.</p>
+            <div class="wav-actions">
+              <button class="small-btn" id="hearOriginalBtn" disabled>Hear original</button>
+              <button class="small-btn" id="hearResynthBtn" disabled>Hear resynthesis</button>
+            </div>
+            <p class="wav-hint">After loading, draw on the Grapher to edit its spectrum, stretch it with
+              TIME, or capture it as morph A or B and melt it into a bell.</p>
+          </div>
+        </div>
+      </details>
+
+      <section class="panel" aria-label="Envelope">
+        <div class="panel-head">
+          <span class="panel-title">Envelope</span>
+          <span class="panel-note">Drag to draw 16 breakpoints</span>
+          <span class="spacer"></span>
+          <span class="panel-note" id="envReadout"></span>
+        </div>
+        <canvas class="grapher" id="envelope" role="img"
+          aria-label="Amplitude envelope with 16 breakpoints. Drag to draw the envelope shape."></canvas>
+        <div class="axis"><span>attack</span><span>journey</span><span>sustain or decay</span></div>
+      </section>
+
+      <section class="panel" aria-label="Keyboard">
+        <div class="panel-head">
+          <span class="panel-title">Keys</span>
+          <span class="panel-note">Polyphonic, slide across keys to gliss. Play a chord, tap HOLD, let go and draw.</span>
+          <span class="spacer"></span>
+          <span class="hold-status" id="holdStatus">HOLD off</span>
+          <button class="small-btn hold-btn" id="holdBtn" aria-pressed="false" title="Latch the last chord so it rings hands-free while you draw. Tap again to release.">HOLD</button>
+          <button class="small-btn panic-btn" id="panicBtn" title="Silence everything now">PANIC</button>
+          <button class="small-btn" id="octDown" aria-label="Octave down">Oct −</button>
+          <span class="octave-readout" id="octaveReadout"></span>
+          <button class="small-btn" id="octUp" aria-label="Octave up">Oct +</button>
+        </div>
+        <div class="keys" id="keys"></div>
+        <div class="midi-row">
+          <button class="midi-btn" id="midiBtn">Connect MIDI</button>
+          <label class="midi-out-label" for="midiOutSelect">MIDI OUTPUT
+            <select class="midi-out-select" id="midiOutSelect" aria-label="MIDI output, choose the FM-1">
+              <option value="">No MIDI output</option>
+            </select>
+          </label>
+          <label class="fm1-only"><input type="checkbox" id="fm1Only" checked /> FM-1 sound only</label>
+          <p class="midi-status" id="midiStatus">To hear the <strong>FM-1</strong> instead of this page:
+            plug the FM-1 into this computer by USB (or pair it over Bluetooth MIDI), open this page
+            in Chrome or Edge, tap Connect MIDI, and choose the FM-1 under <strong>MIDI output</strong>.
+            Then start a sequence on the FM-1 and draw here in Chrome. The sound comes from the FM-1,
+            and it follows your drawing. <strong>FM-1 sound only</strong> keeps this page muted while
+            an output is chosen. A KeyStep or the FM-1 can still play this page over MIDI input.</p>
+        </div>
+        <div class="bridge-row">
+          <button class="midi-btn" id="bridgeBtn">Connect bridge</button>
+          <label class="midi-out-label" for="bridgeIp">BRIDGE IP
+            <input class="bridge-ip" id="bridgeIp" inputmode="decimal" autocomplete="off"
+              placeholder="192.168.1.50" aria-label="Bridge computer IP address" />
+          </label>
+          <p class="bridge-status" id="bridgeStatus"><strong>iPad:</strong> run the bridge on the
+            computer with the FM-1 plugged in, then open the address it shows in Safari.
+            This page connects by itself there. Draw on the iPad, sound comes from the FM-1.</p>
+        </div>
+      </section>
+
+      <p class="foot">
+        <b>Play:</b> computer keys <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> <kbd>E</kbd> <kbd>D</kbd> <kbd>F</kbd>
+        <kbd>T</kbd> <kbd>G</kbd> <kbd>Y</kbd> <kbd>H</kbd> <kbd>U</kbd> <kbd>J</kbd> <kbd>K</kbd>,
+        <kbd>Z</kbd>/<kbd>X</kbd> shift octave. Play a chord, tap <b>HOLD</b>, let go, then draw on the Grapher hands-free (or hold a chord and draw with the other hand):
+        the sounding partials follow your finger. Higher partials always decay faster than low ones, the way
+        real strings, bells, and voices behave. <b>Morph:</b> capture any spectrum (a preset, or your own drawing)
+        as A and B, then slide between them. Factory sounds are hand-drawn partial sketches. Your own
+        GENERATE draws a fresh musical spectrum and envelope at random, MUTATE nudges the current sound sideways, and held notes follow both. WAV files go in the "Add a WAV file" dropdown: the analyzer turns a recording into 32 partials and an
+        envelope right in the browser, best on a single note or voice, chords will smear. The two sample
+        buttons there load 4-second excerpts from Music Box Pond and Calm Weather, Brain and FM, the
+        AI Concert Venue songs, through that same analyzer. <b>MIDI:</b> in Chrome or Edge on a
+        computer, tap Connect MIDI above. A KeyStep or the FM-1 can play this page over USB MIDI
+        (FM-1 also over Bluetooth MIDI), and choosing the FM-1 under MIDI output sends your drawing,
+        sliders, GENERATE, MUTATE and HOLD to the FM-1, so you draw in Chrome and the sound comes
+        from the FM-1 while its sequence plays. Safari on iPad has no Web MIDI, so there the touch
+        keys are the instrument. Inspired by the
+        Technos Acxel resynthesizer of 1987, not affiliated. Nothing flashed, this is the browser emulator step.
+      </p>
+    </main>
+
+    <script>
+      "use strict";
+      var PARTIALS = 32, BREAKPOINTS = 16;
+
+      /* ---------------- presets ---------------- */
+      function harmonicRatios() {
+        var r = []; for (var i = 0; i < PARTIALS; i++) r.push(i + 1); return r;
+      }
+      function slopeSpectrum(power, floor) {
+        var s = [];
+        for (var i = 0; i < PARTIALS; i++) s.push(Math.max(floor || 0, Math.pow(1 / (i + 1), power)));
+        return s;
+      }
+      function formantSpectrum(f0, formants, rolloff) {
+        var s = [];
+        for (var i = 0; i < PARTIALS; i++) {
+          var f = (i + 1) * f0, amp = 0.06;
+          for (var j = 0; j < formants.length; j++) {
+            var d = (f - formants[j][0]) / formants[j][1];
+            amp += formants[j][2] * Math.exp(-d * d);
+          }
+          s.push(Math.min(1, amp * Math.pow(1 / (i + 1), rolloff) * 2.4));
+        }
+        return s;
+      }
+      function decayEnvelope(rate, end) {
+        var e = [];
+        for (var i = 0; i < BREAKPOINTS; i++) {
+          var t = i / (BREAKPOINTS - 1);
+          e.push(i === 0 ? 1 : Math.max(end || 0, Math.exp(-rate * t)));
+        }
+        e[0] = 0.02; e[1] = 1;
+        return e;
+      }
+      function sustainEnvelope(attackPts, level) {
+        var e = [];
+        for (var i = 0; i < BREAKPOINTS; i++) {
+          if (i < attackPts) e.push(level * (i / attackPts));
+          else e.push(level * (1 - 0.12 * ((i - attackPts) / (BREAKPOINTS - 1 - attackPts))));
+        }
+        e[0] = 0.01;
+        return e;
+      }
+
+      var bellRatios = [0.5, 1, 1.19, 1.5, 2, 2.74, 3.36, 4.07, 5.43, 6.79];
+      (function () {
+        for (var i = bellRatios.length; i < PARTIALS; i++) {
+          var n = i - 4;
+          bellRatios.push(n * Math.sqrt(1 + 0.0009 * n * n) + 0.35);
+        }
+      })();
+      var bellSpectrum = [0.55, 1, 0.62, 0.4, 0.72, 0.38, 0.3, 0.34, 0.2, 0.16];
+      (function () {
+        for (var i = bellSpectrum.length; i < PARTIALS; i++) bellSpectrum.push(0.34 * Math.pow(10 / (i + 1), 1.5));
+      })();
+
+      var PRESETS = [
+        {
+          id: "bell", name: "Bell",
+          desc: "<strong>Bell.</strong> Inharmonic partials (hum, prime, tierce, nominal) that no string would produce. Hold a low note and stretch TIME to hear the clang separate into sines.",
+          spectrum: bellSpectrum, ratios: bellRatios,
+          envelope: decayEnvelope(3.4, 0), duration: 4.2, partialDecay: 1.7,
+          noise: 0.04, noiseHz: 3200, noiseQ: 0.8, noiseDecay: 3,
+          vibrato: 0, release: 0.35, pitchStart: 1, pitchEnd: 1
+        },
+        {
+          id: "voice", name: "Voice Ah",
+          desc: "<strong>Voice Ah.</strong> A formant spectrum: partials cluster near 730, 1090, and 2440 Hz the way a throat shapes a vowel, plus a breath of noise. Morph it toward the bell.",
+          spectrum: formantSpectrum(196, [[730, 190, 1], [1090, 240, 0.55], [2440, 380, 0.4]], 0.35),
+          ratios: harmonicRatios(),
+          envelope: sustainEnvelope(2, 0.92), duration: 1.4, partialDecay: 0.18,
+          noise: 0.16, noiseHz: 1100, noiseQ: 0.7, noiseDecay: 0.2,
+          vibrato: 16, release: 0.2, pitchStart: 1, pitchEnd: 1
+        },
+        {
+          id: "cello", name: "Cello-ish",
+          desc: "<strong>Cello-ish.</strong> Slow bow attack, strong low harmonics, bow noise riding the envelope, vibrato that arrives late. Play low, in fifths.",
+          spectrum: (function () {
+            var s = slopeSpectrum(0.85, 0.015);
+            s[0] = 0.82; s[1] = 1; s[2] = 0.66; s[3] = 0.5; s[5] = 0.34;
+            return s;
+          })(),
+          ratios: harmonicRatios(),
+          envelope: sustainEnvelope(4, 0.95), duration: 1.8, partialDecay: 0.1,
+          noise: 0.22, noiseHz: 2400, noiseQ: 0.5, noiseDecay: 0.1,
+          vibrato: 24, release: 0.28, pitchStart: 1, pitchEnd: 1
+        },
+        {
+          id: "hen", name: "Hen cluck",
+          desc: "<strong>Hen cluck.</strong> A short descending squawk with a beak-click of noise, sketched from the coop in spirit. Tap keys staccato, stretch TIME for a slow-motion hen.",
+          spectrum: formantSpectrum(520, [[1150, 320, 1], [2300, 500, 0.5]], 0.55),
+          ratios: harmonicRatios().map(function (r, i) { return r * (1 + 0.004 * i); }),
+          envelope: [0.01, 1, 0.72, 0.88, 0.5, 0.34, 0.2, 0.12, 0.07, 0.04, 0.02, 0.01, 0, 0, 0, 0],
+          duration: 0.42, partialDecay: 1.1,
+          noise: 0.5, noiseHz: 1900, noiseQ: 1.1, noiseDecay: 2.2,
+          vibrato: 0, release: 0.06, pitchStart: 1.32, pitchEnd: 0.74
+        },
+        {
+          id: "pond", name: "Pond drop",
+          desc: "<strong>Pond drop.</strong> Nearly a pure sine whose pitch rises as it falls, the classic bloop, with a tiny splash of noise at the surface. Chords of drops make a pond.",
+          spectrum: (function () {
+            var s = slopeSpectrum(2.6, 0); s[0] = 1; s[1] = 0.32; s[2] = 0.1; s[3] = 0.03;
+            return s;
+          })(),
+          ratios: harmonicRatios(),
+          envelope: decayEnvelope(4.2, 0), duration: 0.85, partialDecay: 2.4,
+          noise: 0.2, noiseHz: 3600, noiseQ: 0.9, noiseDecay: 5,
+          vibrato: 0, release: 0.08, pitchStart: 0.68, pitchEnd: 1.55
+        },
+        {
+          id: "draw", name: "Draw your own",
+          desc: "<strong>Draw your own.</strong> A plain harmonic slope to start from. Drag across the Grapher grid to sculpt 32 partials, redraw the envelope, then capture it as morph A or B.",
+          spectrum: slopeSpectrum(1, 0.01), ratios: harmonicRatios(),
+          envelope: sustainEnvelope(1, 0.9), duration: 1.6, partialDecay: 0.35,
+          noise: 0.08, noiseHz: 1600, noiseQ: 0.7, noiseDecay: 0.4,
+          vibrato: 6, release: 0.22, pitchStart: 1, pitchEnd: 1
+        }
+      ];
+
+      /* ---------------- state ---------------- */
+      var state = {
+        spectrum: PRESETS[0].spectrum.slice(),
+        ratios: PRESETS[0].ratios.slice(),
+        envelope: PRESETS[0].envelope.slice(),
+        duration: PRESETS[0].duration,
+        partialDecay: PRESETS[0].partialDecay,
+        noiseHz: PRESETS[0].noiseHz, noiseQ: PRESETS[0].noiseQ, noiseDecay: PRESETS[0].noiseDecay,
+        vibrato: PRESETS[0].vibrato, release: PRESETS[0].release,
+        pitchStart: 1, pitchEnd: 1,
+        timeStretch: 1, color: 0, noise: PRESETS[0].noise,
+        presetName: "Bell",
+        morphA: null, morphB: null,
+        hold: false, audition: true, baseMidi: 60
+      };
+      function snapshot(label) {
+        return { spectrum: state.spectrum.slice(), ratios: state.ratios.slice(), label: label };
+      }
+      state.morphA = { spectrum: PRESETS[0].spectrum.slice(), ratios: PRESETS[0].ratios.slice(), label: "Bell" };
+      state.morphB = { spectrum: PRESETS[1].spectrum.slice(), ratios: PRESETS[1].ratios.slice(), label: "Voice Ah" };
+
+      /* Audible parameters chase the displayed state over about 120 ms.
+         GENERATE, MUTATE, presets, morph and drawing therefore crossfade
+         instead of zippering or clicking while notes ring. The Grapher
+         itself still shows the target instantly. */
+      var smooth = {
+        spectrum: state.spectrum.slice(), ratios: state.ratios.slice(),
+        envelope: state.envelope.slice(), duration: state.duration,
+        partialDecay: state.partialDecay, noise: state.noise,
+        noiseHz: state.noiseHz, noiseDecay: state.noiseDecay,
+        vibrato: state.vibrato, pitchStart: state.pitchStart, pitchEnd: state.pitchEnd
+      };
+      var ratiosMoving = false;
+      function smoothParams(dt) {
+        var a = 1 - Math.exp(-dt / 0.04);       /* ~120 ms settle */
+        var aHigh = 1 - Math.exp(-dt / 0.14);   /* high partials glide slowest: no hiss step */
+        var aNoise = 1 - Math.exp(-dt / 0.18);  /* noise residual crossfades longest */
+        var i, d;
+        for (i = 0; i < PARTIALS; i++) {
+          smooth.spectrum[i] += (state.spectrum[i] - smooth.spectrum[i]) * (i > 15 ? aHigh : a);
+          d = Math.log(state.ratios[i]) - Math.log(smooth.ratios[i]);
+          if (Math.abs(d) > 0.0004) ratiosMoving = true;
+          smooth.ratios[i] = Math.exp(Math.log(smooth.ratios[i]) + d * a);
+        }
+        for (i = 0; i < BREAKPOINTS; i++) {
+          smooth.envelope[i] += (state.envelope[i] - smooth.envelope[i]) * a;
+        }
+        smooth.duration += (state.duration - smooth.duration) * a;
+        smooth.partialDecay += (state.partialDecay - smooth.partialDecay) * a;
+        smooth.noise += (Math.min(state.noise, 0.22) - smooth.noise) * aNoise;
+        smooth.noiseHz = Math.exp(Math.log(smooth.noiseHz) +
+          (Math.log(state.noiseHz) - Math.log(smooth.noiseHz)) * aNoise);
+        smooth.noiseDecay += (state.noiseDecay - smooth.noiseDecay) * a;
+        smooth.vibrato += (state.vibrato - smooth.vibrato) * a;
+        smooth.pitchStart += (state.pitchStart - smooth.pitchStart) * a;
+        smooth.pitchEnd += (state.pitchEnd - smooth.pitchEnd) * a;
+      }
+
+      /* ---------------- audio ---------------- */
+      var ctx = null, master = null, muteGain = null, synthBus = null, noiseBuffer = null;
+      var voices = {};       /* midi -> voice */
+      var voiceList = [];
+      var MAX_VOICES = 6;  /* glissando tails steal oldest, faded */
+
+      function ensureAudio() {
+        if (ctx) {
+          if (ctx.state === "suspended") ctx.resume();
+          return true;
+        }
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) {
+          document.getElementById("engineStatus").textContent = "WebAudio is not available in this browser";
+          return false;
+        }
+        ctx = new AC();
+        var comp = ctx.createDynamicsCompressor();
+        /* Gentle glue only: the old -16 dB / 6:1 / 4 ms setting pumped
+           on chords and lifted hiss between partials (GEN-9734). */
+        comp.threshold.value = -20; comp.knee.value = 24; comp.ratio.value = 3;
+        comp.attack.value = 0.012; comp.release.value = 0.3;
+        /* Final mute gate: EVERY page sound path (synth voices, audition
+           drone, reverb tail, WAV original and resynthesis, GENERATE
+           audition note) reaches the speakers only through muteGain, so
+           FM-1 sound only can silence the page completely. */
+        muteGain = ctx.createGain();
+        muteGain.gain.value = fm1SoundOnlyActive() ? 0 : 1;
+        comp.connect(muteGain);
+        muteGain.connect(ctx.destination);
+        master = ctx.createGain();
+        master.gain.value = fm1SoundOnlyActive() ? 0 :
+          document.getElementById("volume").value / 100 * 0.62;
+        master.connect(comp);
+        /* Synth-only lowpass: tames partials that turn harsh on a small
+           iPad speaker without dulling Hear-original WAV playback. */
+        synthBus = ctx.createBiquadFilter();
+        synthBus.type = "lowpass"; synthBus.frequency.value = 10500; synthBus.Q.value = 0.4;
+        synthBus.connect(master);
+        /* gentle generated room, fixed and subtle */
+        var verb = ctx.createConvolver();
+        var len = Math.floor(ctx.sampleRate * 1.4);
+        var impulse = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (var ch = 0; ch < 2; ch++) {
+          var data = impulse.getChannelData(ch);
+          for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.4);
+        }
+        verb.buffer = impulse;
+        var wet = ctx.createGain(); wet.gain.value = 0.09;
+        synthBus.connect(verb); verb.connect(wet); wet.connect(master); /* wet through master, never bypassing the mute */
+        /* shared white noise for the residual */
+        noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+        var nd = noiseBuffer.getChannelData(0);
+        for (var n = 0; n < nd.length; n++) nd[n] = Math.random() * 2 - 1;
+        document.getElementById("engineLed").classList.add("on");
+        document.getElementById("engineStatus").textContent = "Engine live · 32 partials per voice";
+        return true;
+      }
+
+      function midiFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+      var userNotes = {};      /* midi -> true, notes the player is holding */
+      var lastChord = [];      /* last chord played, for HOLD latch */
+      function noteOn(midi, velocity, source) {
+        if (!ensureAudio()) return null;
+        if (voices[midi]) stopVoice(voices[midi], true);
+        while (voiceList.length >= MAX_VOICES) {
+          var victim = null;
+          for (var vi = 0; vi < voiceList.length; vi++) {
+            if (voiceList[vi].releasing) { victim = voiceList[vi]; break; }
+          }
+          stopVoice(victim || voiceList[0], true);
+        }
+        var f0 = midiFreq(midi);
+        var voiceGain = ctx.createGain();
+        /* Always fade in: no oscillator or noise click, even when a
+           glissando or MIDI run fires notes a few milliseconds apart. */
+        voiceGain.gain.setValueAtTime(0, ctx.currentTime);
+        voiceGain.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.016);
+        voiceGain.connect(synthBus);
+        var oscs = [], gains = [];
+        for (var i = 0; i < PARTIALS; i++) {
+          var freq = f0 * state.ratios[i] * state.pitchStart;
+          if (freq > ctx.sampleRate * 0.46) { oscs.push(null); gains.push(null); continue; }
+          var osc = ctx.createOscillator(); osc.type = "sine"; osc.frequency.value = freq;
+          var g = ctx.createGain(); g.gain.value = 0;
+          osc.connect(g); g.connect(voiceGain); osc.start();
+          oscs.push(osc); gains.push(g);
+        }
+        var noiseSrc = ctx.createBufferSource();
+        noiseSrc.buffer = noiseBuffer; noiseSrc.loop = true;
+        noiseSrc.playbackRate.value = 0.9 + Math.random() * 0.2;
+        var noiseFilter = ctx.createBiquadFilter();
+        noiseFilter.type = "bandpass";
+        noiseFilter.frequency.value = Math.min(4200, state.noiseHz * Math.sqrt(f0 / 261.6));
+        noiseFilter.Q.value = state.noiseQ;
+        var noiseGain = ctx.createGain(); noiseGain.gain.value = 0;
+        noiseSrc.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(voiceGain);
+        noiseSrc.start();
+        var voice = {
+          midi: midi, f0: f0, glideF0: f0, oscs: oscs, gains: gains, voiceGain: voiceGain,
+          noiseSrc: noiseSrc, noiseGain: noiseGain, noiseFilter: noiseFilter,
+          velocity: velocity || 0.9, progress: 0, age: 0,
+          releasing: false, releaseFactor: 1, noiseReleaseFactor: 1, releaseAge: 0, glissed: false, done: false,
+          latched: !!(state.hold && source !== "audition"),
+          source: source || "user",
+          lastPitchFactor: state.pitchStart, born: performance.now()
+        };
+        voices[midi] = voice;
+        voiceList.push(voice);
+        if (source !== "midi") sendMidiNoteOn(midi, velocity);
+        if (source !== "audition") {
+          userNotes[midi] = true;
+          var chord = Object.keys(userNotes).map(Number);
+          if (chord.length) lastChord = chord;
+        }
+        markKey(midi, true);
+        return voice;
+      }
+
+      /* Glissando: one finger keeps one voice and retunes it, instead of
+         spawning a fresh 32-oscillator voice plus noise burst per key.
+         The envelope re-articulates gently, partial gains stay smoothed
+         in tick(), and pitch glides over about 20 ms. */
+      function retuneVoice(v, midi, velocity) {
+        if (!v || v.done) return noteOn(midi, velocity);
+        if (voices[midi] && voices[midi] !== v) stopVoice(voices[midi], true);
+        if (v.source !== "midi") { sendMidiNoteOff(v.midi); }
+        if (voices[v.midi] === v) delete voices[v.midi];
+        delete userNotes[v.midi];
+        markKey(v.midi, false);
+        v.midi = midi;
+        v.f0 = midiFreq(midi);
+        v.velocity = velocity || v.velocity;
+        v.releasing = false;
+        v.releaseFactor = 1;
+        v.noiseReleaseFactor = 1;
+        v.releaseAge = 0;
+        v.glissed = true;
+        v.progress = Math.min(v.progress, 0.1);
+        voices[midi] = v;
+        if (v.source !== "midi") sendMidiNoteOn(midi, velocity || v.velocity);
+        userNotes[midi] = true;
+        lastChord = Object.keys(userNotes).map(Number);
+        markKey(midi, true);
+        return v;
+      }
+
+      function noteOff(midi) {
+        var v = voices[midi];
+        delete userNotes[midi];
+        if (!v) { markKey(midi, false); return; }
+        if (state.hold && v.latched) { markKey(midi, true); return; }
+        markKey(midi, false);
+        if (v.source !== "midi") sendMidiNoteOff(midi);
+        v.releasing = true;
+      }
+
+      function stopVoice(v, immediate) {
+        if (v.done) return;
+        v.done = true;
+        /* A latched HOLD note must not get a stray note-off from voice
+           stealing or local envelope end; HOLD off / PANIC release it. */
+        if (v.source !== "midi" && !(state.hold && v.latched)) sendMidiNoteOff(v.midi);
+        var t = ctx ? ctx.currentTime : 0;
+        var fade = immediate ? 0.04 : 0.1;
+        try {
+          var gp = v.voiceGain.gain;
+          if (gp.cancelAndHoldAtTime) gp.cancelAndHoldAtTime(t);
+          else { gp.cancelScheduledValues(t); gp.setValueAtTime(gp.value, t); }
+          gp.linearRampToValueAtTime(0, t + fade);
+        } catch (e) {}
+        var oscs = v.oscs, noiseSrc = v.noiseSrc;
+        setTimeout(function () {
+          oscs.forEach(function (o) { if (o) { try { o.stop(); } catch (e) {} } });
+          try { noiseSrc.stop(); } catch (e) {}
+        }, Math.round(fade * 1000) + 40);
+        if (voices[v.midi] === v) delete voices[v.midi];
+        var idx = voiceList.indexOf(v);
+        if (idx >= 0) voiceList.splice(idx, 1);
+        markKey(v.midi, false);
+      }
+
+      function envAt(progress) {
+        var e = smooth.envelope;
+        if (progress >= 1) return e[BREAKPOINTS - 1];
+        var pos = progress * (BREAKPOINTS - 1);
+        var i = Math.floor(pos), frac = pos - i;
+        return e[i] * (1 - frac) + e[Math.min(BREAKPOINTS - 1, i + 1)] * frac;
+      }
+      function tiltAt(i) {
+        return Math.pow((i + 1) / 4, state.color * 0.65);
+      }
+
+      var midiBendCents = 0;
+      var displayLevels = new Array(PARTIALS).fill(0);
+      var lastTick = performance.now();
+
+      function tick(now) {
+        requestAnimationFrame(tick);
+        var dt = Math.min(0.05, (now - lastTick) / 1000);
+        lastTick = now;
+        for (var i = 0; i < PARTIALS; i++) displayLevels[i] *= 0.82;
+
+        ratiosMoving = false;
+        smoothParams(dt);
+        if (ctx && voiceList.length) {
+          var duration = Math.max(0.05, smooth.duration * state.timeStretch);
+          /* normalization so bright drawings and chords stay civil */
+          var power = 0;
+          for (var p = 0; p < PARTIALS; p++) {
+            var a = smooth.spectrum[p] * tiltAt(p);
+            power += a * a;
+          }
+          var norm = 0.85 / Math.sqrt(power + 0.45);
+          /* Polyphony scaling: a glissando tail stack or a chord must not
+             sum into the compressor and turn to grit. One note unchanged. */
+          var activeVoices = voiceList.length;
+          var polyScale = 1 / Math.sqrt(Math.max(1, activeVoices * 0.75));
+          var noiseScale = 1 / Math.max(1, activeVoices);
+          var t = ctx.currentTime;
+
+          voiceList.slice().forEach(function (v) {
+            v.age += dt;
+            if (!v.releasing && v.progress < 1) v.progress = Math.min(1, v.progress + dt / duration);
+            /* HOLD latch: park the envelope journey mid-way so the chord
+               keeps ringing hands-free instead of decaying to silence.
+               Drawing the envelope or spectrum is heard at once. */
+            if (v.latched && state.hold && v.progress > 0.45) v.progress = 0.45;
+            if (v.releasing) {
+              /* Clean release: glissando voices release fast regardless of
+                 age (retune keeps age, which used to give a long hissy
+                 tail). Noise dies first, in about 40 ms, well before the
+                 tone, so no residual hiss lingers after the finger lifts. */
+              v.releaseAge += dt;
+              var relTau = (v.glissed || v.age < 0.2) ? 0.045 :
+                Math.min(0.09, Math.max(0.04, state.release * 0.35));
+              v.releaseFactor *= Math.exp(-dt / relTau);
+              v.noiseReleaseFactor *= Math.exp(-dt / 0.02);
+              if (v.releaseFactor < 0.002) { stopVoice(v); return; }
+            }
+            var env = envAt(v.progress);
+            if (v.progress >= 1 && env < 0.012 && !v.releasing && !(v.latched && state.hold)) { stopVoice(v); return; }
+            var attackRaw = Math.min(1, v.age / 0.02);
+            var attack = attackRaw * attackRaw * (3 - 2 * attackRaw);
+            var level = env * v.releaseFactor * attack * v.velocity * norm * polyScale;
+            var pitchFactor = smooth.pitchStart + (smooth.pitchEnd - smooth.pitchStart) *
+              Math.min(1, v.progress * 1.6);
+            v.glideF0 += (v.f0 - v.glideF0) * (1 - Math.exp(-dt / 0.018));
+            var gliding = Math.abs(v.glideF0 - v.f0) > v.f0 * 0.0005;
+            var pitchMoved = Math.abs(pitchFactor - v.lastPitchFactor) > 0.0005 || gliding || ratiosMoving;
+            var vib = smooth.vibrato * Math.min(1, Math.max(0, (v.age - 0.35) / 0.8)) *
+              Math.sin(2 * Math.PI * 5.2 * v.age);
+            for (var i2 = 0; i2 < PARTIALS; i2++) {
+              if (!v.gains[i2]) continue;
+              var decay = Math.exp(-smooth.partialDecay * Math.pow(i2 / (PARTIALS - 1), 1.25) * v.progress * 2.2);
+              /* On release high partials die much faster than low ones,
+                 like a real string or bell, instead of ringing on as a
+                 thin hissy partial after the note ends. */
+              if (v.releasing) decay *= Math.exp(-18 * v.releaseAge * Math.pow(i2 / (PARTIALS - 1), 1.5));
+              /* Bandlimit by actual partial frequency for this voice:
+                 inharmonic ratios can push partial 32 past 25 kHz at
+                 chord pitches, where it aliases or sits stale above
+                 Nyquist, and 8-14 kHz partials read as hiss on an
+                 iPad speaker. Shelf from 6 kHz, fade 10-14 kHz,
+                 silence above 14 kHz. */
+              var pfreq = v.glideF0 * smooth.ratios[i2] * pitchFactor;
+              var band = pfreq >= 14000 ? 0 :
+                (pfreq > 6000 ? Math.pow(6000 / pfreq, 0.85) : 1) *
+                (pfreq > 10000 ? Math.pow((14000 - pfreq) / 4000, 1.5) : 1);
+              var g = level * smooth.spectrum[i2] * tiltAt(i2) * decay * band;
+              v.gains[i2].gain.setTargetAtTime(Math.min(0.9, g), t, 0.035);
+              if (g > displayLevels[i2]) displayLevels[i2] = Math.min(1, g * 2.4);
+              if (pitchMoved && v.oscs[i2]) {
+                var f = v.glideF0 * smooth.ratios[i2] * pitchFactor;
+                if (f < 14000) v.oscs[i2].frequency.setTargetAtTime(f, t, 0.03);
+              }
+              if ((smooth.vibrato > 0.01 || midiBendCents !== 0) && v.oscs[i2]) {
+                v.oscs[i2].detune.value = vib + midiBendCents;
+              }
+            }
+            v.lastPitchFactor = pitchFactor;
+            var noiseEnv = env * Math.exp(-smooth.noiseDecay * v.progress);
+            /* Residual capped per voice: MUTATE can never spike the noise. */
+            v.noiseGain.gain.setTargetAtTime(
+              Math.min(0.02, smooth.noise * 0.25 * noiseEnv * v.releaseFactor *
+                (v.releasing ? v.noiseReleaseFactor : 1) *
+                attack * v.velocity * noiseScale), t, v.releasing ? 0.015 : 0.14);
+            v.noiseFilter.frequency.setTargetAtTime(
+              Math.min(4200, smooth.noiseHz * Math.sqrt(v.f0 / 261.6)), t, 0.14);
+          });
+          /* audition retrigger while drawing long envelopes that ring out */
+          if (auditionMidi !== null && auditionOwned && !voices[auditionMidi] &&
+              Object.keys(drawingPointers).length) {
+            noteOn(auditionMidi, 0.87, "audition");
+          }
+        }
+        drawSpectrum();
+        drawEnvelope();
+      }
+
+      /* ---------------- canvases ---------------- */
+      var specCanvas = document.getElementById("spectrum");
+      var envCanvas = document.getElementById("envelope");
+      function fitCanvas(canvas) {
+        var rect = canvas.getBoundingClientRect();
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        var w = Math.round(rect.width * dpr), h = Math.round(rect.height * dpr);
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        return { w: rect.width, h: rect.height, dpr: dpr };
+      }
+
+      function drawSpectrum() {
+        var size = fitCanvas(specCanvas);
+        var g = specCanvas.getContext("2d");
+        g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+        g.clearRect(0, 0, size.w, size.h);
+        var rows = 16, pad = 8;
+        var cw = (size.w - pad * 2) / PARTIALS;
+        var ch = (size.h - pad * 2) / rows;
+        for (var col = 0; col < PARTIALS; col++) {
+          var value = state.spectrum[col];
+          var lit = value * rows;
+          var sounding = displayLevels[col] * rows;
+          for (var row = 0; row < rows; row++) {
+            var fromBottom = row + 1;
+            var x = pad + col * cw, y = size.h - pad - fromBottom * ch;
+            var isLit = fromBottom <= lit + 0.001;
+            var isPartial = !isLit && fromBottom - 1 < lit;
+            var isSounding = fromBottom <= sounding;
+            var frac = row / (rows - 1);
+            if (isSounding && isLit) {
+              g.fillStyle = "rgba(255,214,204, 0.98)";
+              g.shadowColor = "rgba(255,60,40,0.9)"; g.shadowBlur = 9;
+            } else if (isLit) {
+              var heat = 0.45 + 0.55 * frac;
+              g.fillStyle = "rgba(255," + Math.round(16 + 38 * heat) + "," + Math.round(16 * heat) + "," + (0.5 + 0.5 * heat) + ")";
+              g.shadowColor = "rgba(255,45,30,0.55)"; g.shadowBlur = 5;
+            } else if (isPartial) {
+              g.fillStyle = "rgba(255,70,50,0.35)";
+              g.shadowBlur = 0;
+            } else {
+              g.fillStyle = "rgba(150,45,35, 0.13)";
+              g.shadowBlur = 0;
+            }
+            var inset = Math.min(2.2, cw * 0.16);
+            roundRect(g, x + inset, y + 1.6, cw - inset * 2, ch - 3.2, 2.5);
+            g.fill();
+          }
+        }
+        g.shadowBlur = 0;
+      }
+      function roundRect(g, x, y, w, h, r) {
+        r = Math.min(r, w / 2, h / 2);
+        g.beginPath();
+        g.moveTo(x + r, y);
+        g.arcTo(x + w, y, x + w, y + h, r);
+        g.arcTo(x + w, y + h, x, y + h, r);
+        g.arcTo(x, y + h, x, y, r);
+        g.arcTo(x, y, x + w, y, r);
+        g.closePath();
+      }
+
+      function drawEnvelope() {
+        var size = fitCanvas(envCanvas);
+        var g = envCanvas.getContext("2d");
+        g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+        g.clearRect(0, 0, size.w, size.h);
+        var padX = 16, padY = 14;
+        var iw = size.w - padX * 2, ih = size.h - padY * 2;
+        /* LED dot field */
+        for (var gx = 0; gx < BREAKPOINTS; gx++) {
+          for (var gy = 0; gy < 8; gy++) {
+            g.fillStyle = "rgba(150,45,35,0.14)";
+            g.beginPath();
+            g.arc(padX + iw * gx / (BREAKPOINTS - 1), padY + ih * gy / 7, 2, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+        function point(i) {
+          return {
+            x: padX + iw * i / (BREAKPOINTS - 1),
+            y: padY + ih * (1 - state.envelope[i])
+          };
+        }
+        /* filled journey */
+        g.beginPath();
+        var p0 = point(0); g.moveTo(p0.x, padY + ih); g.lineTo(p0.x, p0.y);
+        for (var i = 1; i < BREAKPOINTS; i++) { var p = point(i); g.lineTo(p.x, p.y); }
+        g.lineTo(padX + iw, padY + ih); g.closePath();
+        g.fillStyle = "rgba(255,45,30,0.13)"; g.fill();
+        /* glowing line */
+        g.beginPath();
+        g.moveTo(p0.x, p0.y);
+        for (var j = 1; j < BREAKPOINTS; j++) { var q = point(j); g.lineTo(q.x, q.y); }
+        g.strokeStyle = "#ff2e1f"; g.lineWidth = 2.5; g.lineJoin = "round";
+        g.shadowColor = "rgba(255,55,35,0.8)"; g.shadowBlur = 8;
+        g.stroke(); g.shadowBlur = 0;
+        /* breakpoint plates */
+        for (var k = 0; k < BREAKPOINTS; k++) {
+          var b = point(k);
+          g.fillStyle = "#ff9a86";
+          g.shadowColor = "rgba(255,60,40,0.9)"; g.shadowBlur = 7;
+          g.beginPath(); g.arc(b.x, b.y, 5, 0, Math.PI * 2); g.fill();
+        }
+        g.shadowBlur = 0;
+        /* playhead from the newest voice */
+        if (voiceList.length) {
+          var v = voiceList[voiceList.length - 1];
+          var x = padX + iw * v.progress;
+          g.strokeStyle = "rgba(255,225,218,0.75)"; g.lineWidth = 1.5;
+          g.beginPath(); g.moveTo(x, padY - 4); g.lineTo(x, padY + ih + 4); g.stroke();
+        }
+      }
+
+      /* ---------------- drawing interaction ---------------- */
+      /* Multitouch drawing: every finger is tracked by its own id, so a
+         second finger can draw spectrum bars or the envelope while other
+         fingers hold keys. Touch input is handled with touch events
+         (changedTouches, per identifier) because iPad Safari pointer
+         capture on the keys can starve a second pointer on the canvas;
+         mouse and pen use pointer events. Draw surfaces already have
+         touch-action: none in CSS, and touch handlers preventDefault so
+         the page never scrolls or zooms mid-draw. */
+      var drawingPointers = {};   /* "canvasId:id" -> true */
+      var auditionMidi = null, auditionOwned = false;
+      function startAudition() {
+        if (!state.audition || state.hold) return;
+        if (voiceList.length) return;
+        auditionMidi = state.baseMidi;
+        auditionOwned = true;
+        noteOn(auditionMidi, 0.87, "audition");
+      }
+      function stopAudition() {
+        if (Object.keys(drawingPointers).length) return;
+        if (auditionOwned && auditionMidi !== null) noteOff(auditionMidi);
+        auditionMidi = null; auditionOwned = false;
+      }
+      function markCustom(desc) {
+        state.presetName = "Custom";
+        document.querySelectorAll(".preset-btn").forEach(function (b) { b.classList.remove("active"); });
+        if (desc) document.getElementById("presetDesc").innerHTML = desc;
+      }
+      function paintSpectrum(canvas, clientX, clientY, last) {
+        var rect = canvas.getBoundingClientRect();
+        var pad = 8;
+        var colF = (clientX - rect.left - pad) / (rect.width - pad * 2) * PARTIALS;
+        var value = 1 - (clientY - rect.top - pad) / (rect.height - pad * 2);
+        value = Math.max(0, Math.min(1, value));
+        var col = Math.max(0, Math.min(PARTIALS - 1, Math.floor(colF)));
+        if (last && last.col !== col) {
+          var steps = Math.abs(col - last.col);
+          for (var s = 1; s < steps; s++) {
+            var c = Math.round(last.col + (col - last.col) * s / steps);
+            state.spectrum[c] = last.value + (value - last.value) * s / steps;
+          }
+        }
+        state.spectrum[col] = value;
+        sendSpectrumToMidi(false);
+        return { col: col, value: value };
+      }
+      function paintEnvelope(canvas, clientX, clientY, last) {
+        var rect = canvas.getBoundingClientRect();
+        var padX = 16, padY = 14;
+        var idxF = (clientX - rect.left - padX) / (rect.width - padX * 2) * (BREAKPOINTS - 1);
+        var value = 1 - (clientY - rect.top - padY) / (rect.height - padY * 2);
+        value = Math.max(0, Math.min(1, value));
+        var idx = Math.max(0, Math.min(BREAKPOINTS - 1, Math.round(idxF)));
+        if (last && last.idx !== idx) {
+          var steps = Math.abs(idx - last.idx);
+          for (var s = 1; s < steps; s++) {
+            var c = Math.round(last.idx + (idx - last.idx) * s / steps);
+            state.envelope[c] = last.value + (value - last.value) * s / steps;
+          }
+        }
+        state.envelope[idx] = value;
+        sendEnvelopeToMidi(false);
+        return { idx: idx, value: value };
+      }
+      function bindDrawing(canvas, painter, onFirstPaint) {
+        var active = {};   /* pointer/touch id -> last painted point */
+        function begin(id, x, y) {
+          if (id in active) return;
+          ensureAudio();
+          active[id] = painter(canvas, x, y, null);
+          drawingPointers[canvas.id + ":" + id] = true;
+          onFirstPaint();
+          startAudition();
+        }
+        function move(id, x, y) {
+          if (!(id in active)) return;
+          active[id] = painter(canvas, x, y, active[id]);
+        }
+        function end(id) {
+          if (!(id in active)) return;
+          delete active[id];
+          delete drawingPointers[canvas.id + ":" + id];
+          stopAudition();
+        }
+        canvas.addEventListener("pointerdown", function (e) {
+          if (e.pointerType === "touch") return;  /* touch events below */
+          e.preventDefault();
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+          begin("p" + e.pointerId, e.clientX, e.clientY);
+        });
+        canvas.addEventListener("pointermove", function (e) {
+          if (e.pointerType === "touch") return;
+          move("p" + e.pointerId, e.clientX, e.clientY);
+        });
+        function pointerEnd(e) {
+          if (e.pointerType === "touch") return;
+          end("p" + e.pointerId);
+        }
+        canvas.addEventListener("pointerup", pointerEnd);
+        canvas.addEventListener("pointercancel", pointerEnd);
+        canvas.addEventListener("touchstart", function (e) {
+          e.preventDefault();
+          for (var i = 0; i < e.changedTouches.length; i++) {
+            var t = e.changedTouches[i];
+            begin("t" + t.identifier, t.clientX, t.clientY);
+          }
+        }, { passive: false });
+        canvas.addEventListener("touchmove", function (e) {
+          e.preventDefault();
+          for (var i = 0; i < e.changedTouches.length; i++) {
+            var t = e.changedTouches[i];
+            move("t" + t.identifier, t.clientX, t.clientY);
+          }
+        }, { passive: false });
+        function touchEnd(e) {
+          e.preventDefault();
+          for (var i = 0; i < e.changedTouches.length; i++) {
+            end("t" + e.changedTouches[i].identifier);
+          }
+        }
+        canvas.addEventListener("touchend", touchEnd, { passive: false });
+        canvas.addEventListener("touchcancel", touchEnd, { passive: false });
+      }
+      bindDrawing(specCanvas, paintSpectrum, function () {
+        markCustom("<strong>Your drawing.</strong> The spectrum you hear is the one on the grid. Capture it as morph A or B, or keep drawing while a chord rings.");
+      });
+      bindDrawing(envCanvas, paintEnvelope, function () {
+        markCustom("<strong>Your envelope.</strong> Sixteen breakpoints shape every partial together, while higher partials still decay faster on their own.");
+      });
+
+      /* ---------------- presets UI ---------------- */
+      var presetsEl = document.getElementById("presets");
+      PRESETS.forEach(function (preset) {
+        var btn = document.createElement("button");
+        btn.className = "preset-btn";
+        btn.dataset.id = preset.id;
+        btn.innerHTML = "<span class='dot'></span>" + preset.name;
+        btn.addEventListener("click", function () { loadPreset(preset); });
+        presetsEl.appendChild(btn);
+      });
+      function loadPreset(preset) {
+        ensureAudio();
+        state.spectrum = preset.spectrum.slice();
+        state.ratios = preset.ratios.slice();
+        state.envelope = preset.envelope.slice();
+        state.duration = preset.duration;
+        state.partialDecay = preset.partialDecay;
+        state.noiseHz = preset.noiseHz; state.noiseQ = preset.noiseQ; state.noiseDecay = preset.noiseDecay;
+        state.vibrato = preset.vibrato; state.release = preset.release;
+        state.pitchStart = preset.pitchStart; state.pitchEnd = preset.pitchEnd;
+        state.noise = preset.noise;
+        state.presetName = preset.name;
+        document.getElementById("noise").value = Math.round(preset.noise * 100);
+        document.querySelectorAll(".preset-btn").forEach(function (b) {
+          b.classList.toggle("active", b.dataset.id === preset.id);
+        });
+        document.getElementById("presetDesc").innerHTML = preset.desc;
+        refreshReadouts();
+        sendFullStateToMidi(true);
+        /* a short hello note so the preset speaks on selection */
+        noteOn(state.baseMidi, 0.87, "audition");
+        setTimeout(function () { if (auditionMidi !== state.baseMidi) noteOff(state.baseMidi); }, 650);
+      }
+
+      document.getElementById("clearBtn").addEventListener("click", function () {
+        state.spectrum = new Array(PARTIALS).fill(0);
+        state.spectrum[0] = 0.9;
+        sendSpectrumToMidi(true);
+        markCustom("<strong>Cleared to the fundamental.</strong> One sine wave. Draw partials back in and hear timbre being born.");
+      });
+      document.getElementById("slopeBtn").addEventListener("click", function () {
+        state.spectrum = slopeSpectrum(1, 0.01);
+        state.ratios = harmonicRatios();
+        sendSpectrumToMidi(true);
+        markCustom("<strong>Harmonic slope.</strong> Partials at 1, 1/2, 1/3, 1/4 and so on, the raw material of a sawtooth. Carve it.");
+      });
+      /* ---------------- generate / mutate ---------------- */
+      var genSeed = null, mutCount = 0;
+      function mulberry32(a) {
+        return function () {
+          a |= 0; a = a + 0x6D2B79F5 | 0;
+          var t = Math.imul(a ^ a >>> 15, 1 | a);
+          t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+          return ((t ^ t >>> 14) >>> 0) / 4294967296;
+        };
+      }
+      function smoothArr(a, amt) {
+        var out = a.slice();
+        for (var i = 1; i < a.length - 1; i++) {
+          out[i] = a[i] * (1 - amt) + (a[i - 1] + a[i + 1]) / 2 * amt;
+        }
+        return out;
+      }
+      function normalizeSpectrum(spec, floorFund) {
+        var peak = 0.0001, i;
+        for (i = 0; i < PARTIALS; i++) peak = Math.max(peak, spec[i]);
+        for (i = 0; i < PARTIALS; i++) spec[i] = Math.max(0, Math.min(1, spec[i] / peak * 0.96));
+        if (spec[0] < floorFund) spec[0] = floorFund;
+        return spec;
+      }
+      function generatedSound(rng) {
+        var roll = rng(), family, spec = [], ratios = harmonicRatios(), i;
+        var power = 0.55 + rng() * 1.35;            /* overall brightness slope */
+        var oddBoost = 0.55 + rng() * 0.9;          /* odd partials up or down */
+        var evenBoost = 0.55 + rng() * 0.9;
+        var bumps = [];                              /* formant-like clusters */
+        var nBumps = 1 + Math.floor(rng() * 3);
+        for (i = 0; i < nBumps; i++) {
+          bumps.push({ at: 2 + rng() * 18, width: 1.2 + rng() * 4.5, gain: 0.5 + rng() * 1.6 });
+        }
+        for (i = 0; i < PARTIALS; i++) {
+          var v = Math.pow(1 / (i + 1), power);
+          v *= (i % 2 === 0) ? oddBoost : evenBoost;
+          var bump = 0.25;
+          for (var b = 0; b < bumps.length; b++) {
+            var d = (i - bumps[b].at) / bumps[b].width;
+            bump += bumps[b].gain * Math.exp(-d * d);
+          }
+          v *= bump;
+          v *= 0.75 + rng() * 0.5;                   /* hand-drawn wobble */
+          spec.push(v);
+        }
+        var noise = 0.01 + rng() * 0.04, noiseHz = 800 + rng() * 1800; /* GENERATE hiss ceiling matches MUTATE */
+        var vibrato = 0, partialDecay = 0.15 + rng() * 0.7;
+        if (roll < 0.22) {
+          family = "inharmonic bell-ish";
+          var stretch = 0.0003 + rng() * 0.0012;
+          ratios = ratios.map(function (r, j) {
+            var n = j + 1;
+            /* Cap ratio growth: uncapped, partial 32 reached ratio 61
+               and 26-32 kHz at chord pitches (GEN-9734). */
+            return Math.min(n * 1.28, n * Math.sqrt(1 + stretch * n * n)) *
+              (j === 0 ? 1 : 1 + (rng() - 0.5) * 0.01);
+          });
+          spec[0] = Math.max(spec[0], 0.55); spec[1] = Math.max(spec[1], 0.8);
+          partialDecay = 1.1 + rng() * 1.2; noise = 0.003 + rng() * 0.012; noiseHz = 900 + rng() * 700;
+        } else if (roll < 0.42) {
+          family = "hollow, odd partials forward";
+          for (i = 0; i < PARTIALS; i++) if (i % 2 === 1) spec[i] *= 0.12 + rng() * 0.25;
+          vibrato = rng() < 0.5 ? 8 + rng() * 14 : 0;
+        } else if (roll < 0.58) {
+          family = "near-pure, pond-like";
+          for (i = 0; i < PARTIALS; i++) spec[i] *= Math.pow(1 / (i + 1), 1.6);
+          spec[0] = 1; partialDecay = 1.4 + rng() * 1.2;
+        } else if (roll < 0.8) {
+          family = "formant, voice-like";
+          vibrato = 10 + rng() * 16; noise = 0.04 + rng() * 0.05; noiseHz = 700 + rng() * 700;
+        } else {
+          family = "bright harmonic";
+          for (i = 0; i < PARTIALS; i++) spec[i] *= 0.6 + 0.45 * Math.min(1, i / 10);
+          /* Bright must not mean hissy (GEN-7186): little residual,
+             highs decay sooner instead of ringing through a chord. */
+          partialDecay = 0.55 + rng() * 0.45;
+          noise = 0.004 + rng() * 0.01; noiseHz = 900 + rng() * 900;
+        }
+        spec = normalizeSpectrum(smoothArr(spec, 0.35), family.indexOf("bell") >= 0 ? 0.4 : 0.5);
+        /* Tame the top octave-plus: generated bumps and bright slopes used
+           to stack high partials that read as hiss on a held chord,
+           especially right after a quiet MUTATE. Shelf after normalize,
+           with an absolute cap, and no renormalize to undo it. */
+        for (i = 11; i < PARTIALS; i++) {
+          var shelf = 1 - 0.62 * Math.pow((i - 10) / 21, 1.3);
+          spec[i] = Math.min(spec[i] * shelf, 0.3 - 0.011 * (i - 11));
+        }
+        if (family === "inharmonic bell-ish") {
+          for (i = 7; i < PARTIALS; i++) {
+            var bshelf2 = 1 - 0.58 * Math.pow((i - 6) / 25, 1.2);
+            spec[i] = Math.min(spec[i] * bshelf2, 0.22 - 0.006 * (i - 7));
+          }
+        }
+        if (family === "bright harmonic") {
+          /* Stronger shelf from partial 6 up, absolute caps: the
+             mid-high cluster is what read as noise on GEN-7186. */
+          for (i = 5; i < PARTIALS; i++) {
+            var bshelf = 1 - 0.62 * Math.pow((i - 4) / 27, 1.15);
+            spec[i] = Math.min(spec[i] * bshelf, 0.2 - 0.005 * (i - 5));
+          }
+        }
+        /* Power headroom for held chords: scale dense spectra down so a
+           four-note chord of a bright generated sound stays civil. */
+        var specPower = 0;
+        for (i = 0; i < PARTIALS; i++) specPower += spec[i] * spec[i];
+        if (specPower > 1.6) {
+          var headroom = Math.sqrt(1.6 / specPower);
+          for (i = 0; i < PARTIALS; i++) spec[i] *= headroom;
+          if (spec[0] < 0.35) spec[0] = 0.35;
+        }
+
+        /* envelope family */
+        var eroll = rng(), env = [], envName, duration;
+        var attack = 1 + Math.floor(rng() * 4);      /* breakpoints to peak */
+        var decayRate = 2.2 + rng() * 2.2, sustainLvl = 0.62 + rng() * 0.33, wobblePhase = rng() * 6.28;
+        for (i = 0; i < BREAKPOINTS; i++) {
+          var t = i / (BREAKPOINTS - 1), v2;
+          if (eroll < 0.34) {                        /* pluck decay */
+            v2 = i < attack ? (i + 1) / (attack + 1) : Math.exp(-decayRate * (t - attack / 15));
+            envName = "pluck decay"; duration = 1.6 + rng() * 2.4;
+          } else if (eroll < 0.58) {                 /* sustain pad */
+            v2 = i < attack + 2 ? sustainLvl * (i + 1) / (attack + 3) : sustainLvl * (1 - 0.18 * t) + 0.05 * Math.sin(t * 9 + wobblePhase);
+            envName = "slow sustain"; duration = 1.8 + rng() * 1.6;
+          } else if (eroll < 0.78) {                 /* swell and fall */
+            v2 = Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)), 1.4);
+            envName = "swell and fall"; duration = 2.2 + rng() * 2.2;
+          } else if (eroll < 0.9) {                  /* double bump */
+            v2 = 0.25 + 0.75 * Math.exp(-Math.pow((t - 0.18) / 0.16, 2)) +
+                 0.6 * Math.exp(-Math.pow((t - 0.62) / 0.2, 2));
+            if (i < attack) v2 *= (i + 1) / (attack + 1);
+            envName = "double bump"; duration = 1.4 + rng() * 1.6;
+          } else {                                   /* short percussive */
+            v2 = i === 0 ? 0.4 : Math.exp(-5.5 * t);
+            envName = "short percussive"; duration = 0.55 + rng() * 0.7;
+          }
+          env.push(Math.max(0, Math.min(1, v2)));
+        }
+        env[0] = Math.min(env[0], 0.08);
+        /* Capture peak BEFORE scaling: dividing by env[peakI] inside
+           the loop inflated every point after the peak (GEN-7186
+           swell peaked at 0.947 instead of 0.85, noisy on chords). */
+        var peakVal = Math.max.apply(null, env);
+        var envTarget = (family === "bright harmonic" && envName === "swell and fall") ? 0.62 :
+          (envName === "swell and fall" ? 0.72 : 0.8);
+        if (peakVal > 0) for (i = 0; i < BREAKPOINTS; i++) env[i] = Math.min(1, env[i] / peakVal * envTarget);
+        env = smoothArr(env, 0.25); env[0] = Math.min(env[0], 0.08);
+        /* Worst-case hiss cap, all families: if envelope peak times
+           high-partial energy plus residual is too hot for a held
+           chord, pull highs, residual and envelope down together.
+           Caps the tail of the seed distribution, not just the mean. */
+        var hiPower = 0;
+        for (i = 8; i < PARTIALS; i++) hiPower += spec[i] * spec[i];
+        var envPeak = Math.max.apply(null, env);
+        var hiss = envPeak * (Math.sqrt(hiPower) * 0.5 + noise * 2);
+        if (hiss > 0.16) {
+          var tame = 0.16 / hiss;
+          for (i = 4; i < PARTIALS; i++) spec[i] *= Math.pow(tame, 0.7);
+          noise *= tame;
+          for (i = 0; i < BREAKPOINTS; i++) env[i] *= Math.pow(tame, 0.3);
+        }
+        return {
+          spectrum: spec, ratios: ratios, envelope: env, duration: duration,
+          partialDecay: partialDecay, noise: noise, noiseHz: noiseHz,
+          noiseQ: 0.5 + rng() * 0.4, noiseDecay: 0.8 + rng() * 2.2,
+          vibrato: vibrato, release: 0.12 + rng() * 0.3,
+          pitchStart: 1, pitchEnd: 1,
+          family: family, envName: envName
+        };
+      }
+      function applyGenerated(sound, name, desc, restartProgress) {
+        ensureAudio();
+        state.spectrum = sound.spectrum.slice();
+        state.ratios = sound.ratios.slice();
+        state.envelope = sound.envelope.slice();
+        state.duration = sound.duration;
+        state.partialDecay = sound.partialDecay;
+        state.noiseHz = sound.noiseHz; state.noiseQ = sound.noiseQ; state.noiseDecay = sound.noiseDecay;
+        state.vibrato = sound.vibrato; state.release = sound.release;
+        state.pitchStart = sound.pitchStart; state.pitchEnd = sound.pitchEnd;
+        state.noise = Math.min(sound.noise, 0.1); /* GENERATE and MUTATE share the 10% hiss ceiling */
+        state.presetName = name;
+        document.getElementById("noise").value = Math.round(state.noise * 100);
+        document.querySelectorAll(".preset-btn").forEach(function (b) { b.classList.remove("active"); });
+        document.getElementById("presetDesc").innerHTML = desc;
+        document.getElementById("genName").innerHTML =
+          "Now playing <strong>" + name + "</strong>. Draw on the Grapher to edit it, " +
+          "capture it as morph A or B, or tap MUTATE to nudge it.";
+        refreshReadouts();
+        /* Held notes follow by crossfading: audible parameters smooth in
+           tick(), noise and high partials longest. GENERATE only
+           re-articulates notes near their end; MUTATE keeps the journey
+           where it is, so neither restarts the noise residual. */
+        var sounding = 0;
+        if (ctx) {
+          voiceList.forEach(function (v) {
+            if (v.releasing || v.done) return;
+            sounding++;
+            if (restartProgress !== undefined && restartProgress !== null &&
+                v.progress > 0.7) {
+              /* Only notes near the end re-articulate. A held or latched
+                 chord keeps its place, so GENERATE cannot re-fire the
+                 noise residual as a burst. */
+              v.progress = restartProgress;
+            }
+            v.releaseFactor = 1;
+          });
+        }
+        if (!sounding) {
+          noteOn(state.baseMidi, 0.87, "audition");
+          setTimeout(function () { if (auditionMidi !== state.baseMidi) noteOff(state.baseMidi); }, 900);
+        }
+      }
+      /* Multitouch: iPad Safari can swallow a button click while other
+         fingers hold keys, so GENERATE/MUTATE fire on pointerdown (any
+         finger, not just the primary one) and the follow-up click is
+         ignored. Keyboard activation still arrives as a click with
+         detail 0 and is honoured. */
+      function bindTapWhileHolding(el, fn) {
+        var lastPointerTap = 0;
+        el.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          lastPointerTap = Date.now();
+          fn();
+        });
+        el.addEventListener("touchstart", function (e) {
+          /* Fallback for browsers without Pointer Events. Pointer-capable
+             browsers fire pointerdown first; skip the duplicate. */
+          if (window.PointerEvent) return;
+          e.preventDefault();
+          lastPointerTap = Date.now();
+          fn();
+        }, { passive: false });
+        el.addEventListener("click", function (e) {
+          if (Date.now() - lastPointerTap < 700) { e.preventDefault(); return; }
+          fn();
+        });
+      }
+      bindTapWhileHolding(document.getElementById("generateBtn"), function () {
+        genSeed = 1000 + Math.floor(Math.random() * 9000);
+        mutCount = 0;
+        var sound = generatedSound(mulberry32(genSeed));
+        var name = "GEN-" + genSeed;
+        applyGenerated(sound, name,
+          "<strong>" + name + ".</strong> A generated " + sound.family + " spectrum with a " +
+          sound.envName + " envelope. Hold a chord and keep tapping GENERATE, every held note " +
+          "follows. Like one? Capture it as morph A or B before it is gone.", 0.35);
+        /* Seed first, then the trigger, then the exact spectrum and
+           envelope drawn here, so the FM-1 sound matches this screen
+           even though its generator differs. */
+        sendCC(75, genSeed & 127, true);
+        sendCC(76, (genSeed >> 7) & 127, true);
+        sendCC(74, 127, true);
+        sendFullStateToMidi(true);
+      });
+      bindTapWhileHolding(document.getElementById("mutateBtn"), function () {
+        var rng = Math.random;
+        var spec = state.spectrum.map(function (v, i) {
+          /* High partials mutate gently and rarely sprout from nothing:
+             big high boosts read as hiss on a held chord. */
+          var spread = 0.65 * (1 - 0.55 * i / (PARTIALS - 1));
+          var nv = v * Math.exp((rng() - 0.5) * spread) +
+            (rng() < 0.05 ? rng() * 0.07 / (1 + i * 0.45) : 0);
+          return nv;
+        });
+        spec = normalizeSpectrum(smoothArr(spec, 0.3), 0.35);
+        for (var hi = 16; hi < PARTIALS; hi++) {
+          spec[hi] = Math.min(spec[hi], state.spectrum[hi] * 1.35 + 0.01);
+        }
+        var stretch = 1 + (rng() - 0.5) * 0.004;
+        var ratios = state.ratios.map(function (r, i) {
+          return i === 0 ? r : r * Math.pow(stretch, i) * (1 + (rng() - 0.5) * 0.004);
+        });
+        var env = state.envelope.map(function (v) {
+          return Math.max(0, Math.min(1, v * Math.exp((rng() - 0.5) * 0.55)));
+        });
+        env = smoothArr(env, 0.3); env[0] = Math.min(env[0], 0.1);
+        mutCount++;
+        var base = genSeed !== null ? "GEN-" + genSeed : state.presetName.replace(/ \(mutated.*$/, "");
+        var name = base + " (mutated" + (mutCount > 1 ? " x" + mutCount : "") + ")";
+        applyGenerated({
+          spectrum: spec, ratios: ratios, envelope: env,
+          duration: Math.max(0.4, Math.min(5, state.duration * (0.8 + rng() * 0.5))),
+          partialDecay: Math.max(0.05, Math.min(3, state.partialDecay * (0.7 + rng() * 0.7))),
+          noise: Math.max(0, Math.min(0.1, state.noise * (0.55 + rng() * 0.35))), /* MUTATE never adds hiss */
+          noiseHz: state.noiseHz * (0.8 + rng() * 0.5), noiseQ: state.noiseQ,
+          noiseDecay: state.noiseDecay, vibrato: state.vibrato,
+          release: state.release, pitchStart: 1, pitchEnd: 1
+        }, name,
+          "<strong>" + name + ".</strong> The current sound nudged sideways: partial levels, " +
+          "ratios, and envelope all drifted a little. MUTATE again to walk further from home, " +
+          "GENERATE to start fresh.");
+        sendCC(77, 127, true);
+        sendFullStateToMidi(true);
+      });
+
+      var auditionBtn = document.getElementById("auditionBtn");
+      bindTapWhileHolding(auditionBtn, function () {
+        state.audition = !state.audition;
+        auditionBtn.setAttribute("aria-pressed", String(state.audition));
+        if (!state.audition && auditionOwned && auditionMidi !== null) {
+          noteOff(auditionMidi); auditionMidi = null; auditionOwned = false;
+        }
+      });
+
+      /* ---------------- sliders ---------------- */
+      function refreshReadouts() {
+        document.getElementById("timeVal").textContent =
+          "×" + state.timeStretch.toFixed(2) + " · " + (state.duration * state.timeStretch).toFixed(2) + "s";
+        document.getElementById("colorVal").textContent =
+          state.color === 0 ? "neutral" : (state.color < 0 ? "dark " : "bright ") + Math.abs(Math.round(state.color * 100));
+        document.getElementById("noiseVal").textContent = Math.round(state.noise * 100) + "%";
+        document.getElementById("envReadout").textContent =
+          "journey " + (state.duration * state.timeStretch).toFixed(2) + "s at TIME ×" + state.timeStretch.toFixed(2);
+        document.getElementById("labelA").textContent = state.morphA.label;
+        document.getElementById("labelB").textContent = state.morphB.label;
+      }
+      document.getElementById("time").addEventListener("input", function (e) {
+        state.timeStretch = Math.exp(e.target.value / 100 * Math.log(5));
+        refreshReadouts();
+        sendCC(71, timeToCC(), false);
+      });
+      document.getElementById("color").addEventListener("input", function (e) {
+        state.color = e.target.value / 100;
+        refreshReadouts();
+        sendCC(70, bipolarToCC(state.color), false);
+      });
+      document.getElementById("noise").addEventListener("input", function (e) {
+        state.noise = e.target.value / 100;
+        refreshReadouts();
+        sendCC(73, unitToCC(state.noise), false);
+      });
+      document.getElementById("volume").addEventListener("input", function () {
+        applyMasterGain();
+      });
+      document.getElementById("morph").addEventListener("input", function (e) {
+        var t = e.target.value / 100;
+        document.getElementById("morphVal").textContent =
+          t === 0 ? "all A" : t === 1 ? "all B" : Math.round(t * 100) + "% to B";
+        for (var i = 0; i < PARTIALS; i++) {
+          state.spectrum[i] = state.morphA.spectrum[i] * (1 - t) + state.morphB.spectrum[i] * t;
+          state.ratios[i] = Math.exp(
+            Math.log(state.morphA.ratios[i]) * (1 - t) + Math.log(state.morphB.ratios[i]) * t);
+        }
+        sendCC(72, morphToCC(), false);
+        sendSpectrumToMidi(false);
+        /* sounding voices glide to the morphed partial frequencies */
+        if (ctx) {
+          voiceList.forEach(function (v) {
+            for (var j = 0; j < PARTIALS; j++) {
+              if (!v.oscs[j]) continue;
+              var f = v.f0 * state.ratios[j] * v.lastPitchFactor;
+              if (f < ctx.sampleRate * 0.46) v.oscs[j].frequency.setTargetAtTime(f, ctx.currentTime, 0.04);
+            }
+          });
+        }
+        markCustom("<strong>Morphing.</strong> " + state.morphA.label + " melting into " + state.morphB.label +
+          ", partial by partial. Halfway is a sound neither one owns.");
+      });
+      document.getElementById("morphVal").textContent = "all A";
+      function bindSetSlot(id, key) {
+        var btn = document.getElementById(id);
+        btn.addEventListener("click", function () {
+          state[key] = snapshot(state.presetName);
+          btn.classList.add("flash");
+          setTimeout(function () { btn.classList.remove("flash"); }, 450);
+          refreshReadouts();
+        });
+      }
+      bindSetSlot("setA", "morphA");
+      bindSetSlot("setB", "morphB");
+
+      /* ---------------- keyboard ---------------- */
+      var NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+      var KEY_MAP = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
+      var keysEl = document.getElementById("keys");
+      var keyEls = {};
+      function buildKeys() {
+        keysEl.innerHTML = ""; keyEls = {};
+        var whites = [0, 2, 4, 5, 7, 9, 11, 12];
+        var letters = { 0: "A", 1: "W", 2: "S", 3: "E", 4: "D", 5: "F", 6: "T", 7: "G", 8: "Y", 9: "H", 10: "U", 11: "J", 12: "K" };
+        whites.forEach(function (semi) {
+          var midi = state.baseMidi + semi;
+          var btn = document.createElement("button");
+          btn.className = "white-key";
+          btn.dataset.midi = midi;
+          btn.setAttribute("aria-label", "Play " + NOTE_NAMES[midi % 12] + Math.floor(midi / 12 - 1));
+          btn.innerHTML = "<span class='kbd'>" + letters[semi] + "</span><span class='note'>" +
+            NOTE_NAMES[midi % 12] + Math.floor(midi / 12 - 1) + "</span>";
+          keysEl.appendChild(btn);
+          keyEls[midi] = btn;
+        });
+        var blackAfterWhite = { 1: 1, 3: 2, 6: 4, 8: 5, 10: 6 };
+        Object.keys(blackAfterWhite).forEach(function (semiStr) {
+          var semi = Number(semiStr);
+          var midi = state.baseMidi + semi;
+          var btn = document.createElement("button");
+          btn.className = "black-key";
+          btn.dataset.midi = midi;
+          btn.style.left = (blackAfterWhite[semi] / 8 * 100) + "%";
+          btn.setAttribute("aria-label", "Play " + NOTE_NAMES[midi % 12] + Math.floor(midi / 12 - 1));
+          btn.innerHTML = "<span class='kbd'>" + letters[semi] + "</span>";
+          keysEl.appendChild(btn);
+          keyEls[midi] = btn;
+        });
+        document.getElementById("octaveReadout").textContent =
+          "C" + Math.floor(state.baseMidi / 12 - 1) + " to C" + Math.floor(state.baseMidi / 12);
+      }
+      function markKey(midi, down) {
+        if (keyEls[midi]) keyEls[midi].classList.toggle("down", down);
+      }
+      var pointerNotes = {};
+      function keyAtPoint(x, y) {
+        var el = document.elementFromPoint(x, y);
+        while (el && el !== keysEl) {
+          if (el.dataset && el.dataset.midi) return Number(el.dataset.midi);
+          el = el.parentElement;
+        }
+        return null;
+      }
+      function touchVelocity(e) {
+        var r = keysEl.getBoundingClientRect();
+        var rel = r.height ? (e.clientY - r.top) / r.height : 0.8;
+        rel = Math.max(0, Math.min(1, rel));
+        return (88 + 39 * rel) / 127;   /* top of key softer, bottom full */
+      }
+      keysEl.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        ensureAudio();
+        var midi = keyAtPoint(e.clientX, e.clientY);
+        if (midi === null) return;
+        keysEl.setPointerCapture(e.pointerId);
+        pointerNotes[e.pointerId] = { midi: midi, voice: noteOn(midi, touchVelocity(e)) };
+      });
+      keysEl.addEventListener("pointermove", function (e) {
+        var held = pointerNotes[e.pointerId];
+        if (!held) return;
+        var midi = keyAtPoint(e.clientX, e.clientY);
+        if (midi !== null && midi !== held.midi) {
+          if (state.hold) {
+            noteOff(held.midi);
+            held.voice = noteOn(midi, touchVelocity(e));
+          } else {
+            held.voice = retuneVoice(held.voice, midi, touchVelocity(e));
+          }
+          held.midi = midi;
+        }
+      });
+      function endPointer(e) {
+        var held = pointerNotes[e.pointerId];
+        if (held) { noteOff(held.midi); delete pointerNotes[e.pointerId]; }
+      }
+      keysEl.addEventListener("pointerup", endPointer);
+      keysEl.addEventListener("pointercancel", endPointer);
+
+      var heldComputerKeys = {};
+      window.addEventListener("keydown", function (e) {
+        if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+        var key = e.key.toLowerCase();
+        if (key === "z" || key === "x") { shiftOctave(key === "z" ? -12 : 12); return; }
+        if (!(key in KEY_MAP) || heldComputerKeys[key]) return;
+        heldComputerKeys[key] = state.baseMidi + KEY_MAP[key];
+        noteOn(heldComputerKeys[key], 0.95);
+      });
+      window.addEventListener("keyup", function (e) {
+        var key = e.key.toLowerCase();
+        if (heldComputerKeys[key] !== undefined) {
+          noteOff(heldComputerKeys[key]);
+          delete heldComputerKeys[key];
+        }
+      });
+
+      function shiftOctave(delta) {
+        var next = Math.max(36, Math.min(84, state.baseMidi + delta));
+        if (next === state.baseMidi) return;
+        Object.keys(voices).forEach(function (m) { noteOff(Number(m)); });
+        state.baseMidi = next;
+        buildKeys();
+      }
+      document.getElementById("octDown").addEventListener("click", function () { shiftOctave(-12); });
+      document.getElementById("octUp").addEventListener("click", function () { shiftOctave(12); });
+      /* HOLD / LATCH: tap HOLD and the last chord keeps ringing
+         hands-free while you draw or tap GENERATE. Tap HOLD again, or
+         PANIC, to release. With no chord played yet, HOLD latches a
+         single drone note so drawing is never silent. Buttons fire on
+         pointerdown via bindTapWhileHolding, so HOLD works while other
+         fingers are still on the keys. */
+      var holdBtns = [document.getElementById("holdBtn"),
+                      document.getElementById("holdBtnGrapher")];
+      var holdStatus = document.getElementById("holdStatus");
+      function refreshHoldUI() {
+        holdBtns.forEach(function (b) {
+          if (!b) return;
+          b.setAttribute("aria-pressed", String(state.hold));
+          b.textContent = state.hold ? "HOLD ON" : "HOLD";
+        });
+        if (holdStatus) {
+          holdStatus.textContent = state.hold
+            ? "HOLD ON: chord latched, draw freely. Tap HOLD or PANIC to release."
+            : "HOLD off";
+          holdStatus.classList.toggle("on", state.hold);
+        }
+      }
+      /* HOLD sustain (firmware 0.1.6): CC78 parks the FM-1 envelope
+         in the firmware itself, no keeper retrigger, no envelope or
+         TIME override from the page. On 0.1.5 and older the latch
+         still works but the chord fades at envelope end. */
+      function setHold(on) {
+        ensureAudio();
+        state.hold = !!on;
+        if (state.hold) {
+          sendCC(78, 127, true);   /* latch first, before any finger lifts */
+          var ringing = voiceList.filter(function (v) { return !v.releasing; });
+          if (ringing.length) {
+            ringing.forEach(function (v) { v.latched = true; markKey(v.midi, true); });
+            lastChord = ringing.map(function (v) { return v.midi; });
+          } else if (lastChord.length) {
+            lastChord.slice().forEach(function (m) { noteOn(m, 0.9, "latch"); });
+          } else {
+            noteOn(state.baseMidi, 0.87, "latch");   /* drone */
+            lastChord = [state.baseMidi];
+          }
+        } else {
+          voiceList.slice().forEach(function (v) {
+            if (v.latched) { v.latched = false; v.releasing = true; markKey(v.midi, false); if (v.source !== "midi") sendMidiNoteOff(v.midi); }
+          });
+          sendCC(78, 0, true);
+        }
+        refreshHoldUI();
+      }
+      function panicAll() {
+        state.hold = false;
+        auditionMidi = null; auditionOwned = false;
+        userNotes = {};
+        voiceList.slice().forEach(function (v) {
+          v.latched = false; v.releasing = true; markKey(v.midi, false);
+          if (v.source !== "midi") sendMidiNoteOff(v.midi);
+        });
+        sendCC(78, 0, true);
+        sendCC(123, 0, true);   /* all notes off */
+        refreshHoldUI();
+      }
+      holdBtns.forEach(function (b) {
+        if (b) bindTapWhileHolding(b, function () { setHold(!state.hold); });
+      });
+      bindTapWhileHolding(document.getElementById("panicBtn"), panicAll);
+      refreshHoldUI();
+
+
+      /* ---------------- WAV analyzer ---------------- */
+      /* wav analyzer start: pure functions, no DOM */
+      function fftMagnitudes(frame, windowSum) {
+        var n = frame.length;
+        var re = new Float64Array(n), im = new Float64Array(n);
+        var j = 0;
+        for (var i = 0; i < n; i++) {
+          re[j] = frame[i];
+          var bit = n >> 1;
+          for (; j & bit; bit >>= 1) j ^= bit;
+          j ^= bit;
+        }
+        for (var len = 2; len <= n; len <<= 1) {
+          var ang = -2 * Math.PI / len;
+          var wr = Math.cos(ang), wi = Math.sin(ang);
+          for (var start = 0; start < n; start += len) {
+            var cwr = 1, cwi = 0;
+            for (var k = 0; k < len / 2; k++) {
+              var a = start + k, b = start + k + len / 2;
+              var vr = re[b] * cwr - im[b] * cwi;
+              var vi = re[b] * cwi + im[b] * cwr;
+              re[b] = re[a] - vr; im[b] = im[a] - vi;
+              re[a] += vr; im[a] += vi;
+              var nextWr = cwr * wr - cwi * wi;
+              cwi = cwr * wi + cwi * wr; cwr = nextWr;
+            }
+          }
+        }
+        var mags = new Float64Array(n / 2);
+        for (var m = 0; m < n / 2; m++) {
+          mags[m] = 2 * Math.sqrt(re[m] * re[m] + im[m] * im[m]) / windowSum;
+        }
+        return mags;
+      }
+
+      function detectPitch(samples, sampleRate) {
+        var segLen = Math.min(samples.length, 6144);
+        if (segLen < 1024) return null;
+        var bestStart = 0, bestEnergy = -1;
+        var step = Math.max(512, Math.floor(segLen / 2));
+        for (var s0 = 0; s0 + segLen <= samples.length; s0 += step) {
+          var energy = 0;
+          for (var i0 = 0; i0 < segLen; i0 += 4) { var v0 = samples[s0 + i0]; energy += v0 * v0; }
+          if (energy > bestEnergy) { bestEnergy = energy; bestStart = s0; }
+        }
+        var seg = new Float64Array(segLen), mean = 0, i;
+        for (i = 0; i < segLen; i++) mean += samples[bestStart + i];
+        mean /= segLen;
+        var prefix = new Float64Array(segLen + 1);
+        for (i = 0; i < segLen; i++) {
+          seg[i] = samples[bestStart + i] - mean;
+          prefix[i + 1] = prefix[i] + seg[i] * seg[i];
+        }
+        var minLag = Math.max(2, Math.floor(sampleRate / 1200));
+        var maxLag = Math.min(segLen - 2, Math.ceil(sampleRate / 50));
+        if (maxLag <= minLag) return null;
+        var corr = new Float64Array(maxLag + 2);
+        for (var lag = minLag; lag <= maxLag; lag++) {
+          var num = 0, count = segLen - lag;
+          for (i = 0; i < count; i++) num += seg[i] * seg[i + lag];
+          var denom = Math.sqrt(prefix[count] * (prefix[segLen] - prefix[lag]));
+          corr[lag] = denom > 0 ? num / denom : 0;
+        }
+        var maxPeak = 0;
+        for (lag = minLag + 1; lag < maxLag; lag++) {
+          if (corr[lag] > corr[lag - 1] && corr[lag] >= corr[lag + 1] && corr[lag] > maxPeak) {
+            maxPeak = corr[lag];
+          }
+        }
+        if (maxPeak < 0.35) return null;
+        var chosen = -1;
+        for (lag = minLag + 1; lag < maxLag; lag++) {
+          if (corr[lag] > corr[lag - 1] && corr[lag] >= corr[lag + 1] && corr[lag] >= 0.92 * maxPeak) {
+            chosen = lag; break;
+          }
+        }
+        if (chosen < 0) return null;
+        var alpha = corr[chosen - 1], beta = corr[chosen], gamma = corr[chosen + 1];
+        var shift = 0, curve = alpha - 2 * beta + gamma;
+        if (curve !== 0) shift = 0.5 * (alpha - gamma) / curve;
+        return sampleRate / (chosen + shift);
+      }
+
+      function analyzeSamples(samples, sampleRate) {
+        var peak = 0, i;
+        for (i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+        if (peak < 0.001) return { error: "That file is silent, or too quiet to analyze." };
+        var threshold = peak * 0.03, first = 0, last = samples.length - 1;
+        while (first < samples.length && Math.abs(samples[first]) < threshold) first++;
+        while (last > first && Math.abs(samples[last]) < threshold) last--;
+        var pad = Math.floor(sampleRate * 0.02);
+        var start = Math.max(0, first - pad);
+        var end = Math.min(samples.length, last + pad + 1);
+        var truncated = false, maxLen = Math.floor(sampleRate * 8);
+        if (end - start > maxLen) { end = start + maxLen; truncated = true; }
+        var trimmed = samples.slice(start, end);
+        var duration = trimmed.length / sampleRate;
+
+        var f0 = detectPitch(trimmed, sampleRate);
+        var pitchClear = !!f0;
+        if (!f0) f0 = 261.63;
+        var pitchStart = 1, pitchEnd = 1;
+        if (duration > 0.25) {
+          var part = Math.floor(trimmed.length * 0.4);
+          var pStart = detectPitch(trimmed.slice(0, part), sampleRate);
+          var pEnd = detectPitch(trimmed.slice(trimmed.length - part), sampleRate);
+          if (pStart && pEnd) {
+            pitchStart = Math.max(0.6, Math.min(1.6, pStart / f0));
+            pitchEnd = Math.max(0.6, Math.min(1.6, pEnd / f0));
+            if (Math.abs(pitchStart - 1) < 0.03) pitchStart = 1;
+            if (Math.abs(pitchEnd - 1) < 0.03) pitchEnd = 1;
+          }
+        }
+
+        /* 16 breakpoint envelope from segment RMS */
+        var envelope = [], maxRms = 0;
+        for (var b = 0; b < BREAKPOINTS; b++) {
+          var segStart = Math.floor(b * trimmed.length / BREAKPOINTS);
+          var segEnd = Math.max(segStart + 1, Math.floor((b + 1) * trimmed.length / BREAKPOINTS));
+          var sum = 0;
+          for (i = segStart; i < segEnd && i < trimmed.length; i++) sum += trimmed[i] * trimmed[i];
+          var rms = Math.sqrt(sum / (segEnd - segStart));
+          envelope.push(rms); maxRms = Math.max(maxRms, rms);
+        }
+        if (maxRms <= 0) return { error: "That file is silent, or too quiet to analyze." };
+        envelope = envelope.map(function (v) { return v / maxRms; });
+        var smoothed = envelope.slice();
+        for (b = 1; b < BREAKPOINTS - 1; b++) {
+          smoothed[b] = 0.25 * envelope[b - 1] + 0.5 * envelope[b] + 0.25 * envelope[b + 1];
+        }
+        envelope = smoothed;
+        var envPeak = Math.max.apply(null, envelope);
+        envelope = envelope.map(function (v) { return v / envPeak; });
+        envelope[0] = Math.min(envelope[0], 0.35);
+        if (envelope[BREAKPOINTS - 1] < 0.55 &&
+            envelope[BREAKPOINTS - 1] < envelope[7] * 0.75) {
+          envelope[BREAKPOINTS - 1] *= 0.3;
+        }
+
+        /* averaged magnitude spectrum over Hann-windowed frames */
+        var frameSize = 8192;
+        while (frameSize > trimmed.length && frameSize > 1024) frameSize >>= 1;
+        var numFrames = Math.max(8, Math.min(32, Math.round(duration / 0.08)));
+        var avgMag = null, weightSum = 0;
+        for (var f = 0; f < numFrames; f++) {
+          var center;
+          if (trimmed.length <= frameSize) center = trimmed.length / 2;
+          else center = frameSize / 2 + (trimmed.length - frameSize) * (numFrames === 1 ? 0.5 : f / (numFrames - 1));
+          var frame = new Float32Array(frameSize), windowSum = 0, frameEnergy = 0;
+          var base = Math.round(center - frameSize / 2);
+          for (i = 0; i < frameSize; i++) {
+            var idx = base + i;
+            var val = (idx >= 0 && idx < trimmed.length) ? trimmed[idx] : 0;
+            var win = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (frameSize - 1));
+            frame[i] = val * win; windowSum += win; frameEnergy += val * val;
+          }
+          var frameRms = Math.sqrt(frameEnergy / frameSize);
+          if (frameRms < peak * 0.02) continue;
+          var mags = fftMagnitudes(frame, windowSum);
+          if (!avgMag) avgMag = new Float64Array(mags.length);
+          for (var m = 0; m < mags.length; m++) avgMag[m] += mags[m] * frameRms;
+          weightSum += frameRms;
+        }
+        if (!avgMag || weightSum === 0) return { error: "Could not find a usable spectrum in that file." };
+        for (m = 0; m < avgMag.length; m++) avgMag[m] /= weightSum;
+
+        var spectrum = [], maxAmp = 0, harmonicBins = {};
+        for (i = 0; i < PARTIALS; i++) {
+          var freq = f0 * (i + 1), amp = 0;
+          if (freq <= sampleRate * 0.46) {
+            var bin = freq * frameSize / sampleRate;
+            for (var bb = Math.floor(bin) - 1; bb <= Math.ceil(bin) + 1; bb++) {
+              if (bb >= 0 && bb < avgMag.length) {
+                amp = Math.max(amp, avgMag[bb]);
+                harmonicBins[bb] = true;
+              }
+            }
+          }
+          spectrum.push(amp); maxAmp = Math.max(maxAmp, amp);
+        }
+        if (maxAmp <= 0) return { error: "Could not find partials in that file." };
+        spectrum = spectrum.map(function (a) {
+          var v = a / maxAmp;
+          return v < 0.008 ? 0 : Math.min(1, v);
+        });
+
+        var totalPower = 0, harmPower = 0, binHz = sampleRate / frameSize;
+        for (b = 0; b < avgMag.length; b++) {
+          var binFreq = b * binHz;
+          if (binFreq >= 70 && binFreq <= 10000) {
+            var power = avgMag[b] * avgMag[b];
+            totalPower += power;
+            if (harmonicBins[b]) harmPower += power;
+          }
+        }
+        var residual = totalPower > 0 ? Math.max(0, Math.min(1, 1 - harmPower / totalPower)) : 0.3;
+        return {
+          f0: f0, pitchClear: pitchClear, pitchStart: pitchStart, pitchEnd: pitchEnd,
+          spectrum: spectrum, envelope: envelope,
+          duration: Math.max(0.2, duration), trimmedDuration: duration,
+          startOffset: start / sampleRate, truncated: truncated, residual: residual,
+          partialsFound: spectrum.filter(function (v) { return v > 0.05; }).length
+        };
+      }
+      /* wav analyzer end */
+
+      var originalBuffer = null, originalOffset = 0, originalDuration = 0;
+      var originalSource = null, detectedMidi = null;
+
+      function escapeHtml(text) {
+        return String(text).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function setWavStatus(html, isError) {
+        var el = document.getElementById("wavStatus");
+        el.innerHTML = html;
+        el.classList.toggle("error", !!isError);
+      }
+      function hearOriginal() {
+        if (!originalBuffer || !ensureAudio()) return;
+        if (originalSource) { try { originalSource.stop(); } catch (e) {} }
+        var src = ctx.createBufferSource();
+        src.buffer = originalBuffer;
+        src.connect(master);
+        src.onended = function () { if (originalSource === src) originalSource = null; };
+        originalSource = src;
+        src.start(0, originalOffset, originalDuration);
+      }
+      function hearResynthesis() {
+        if (detectedMidi === null || !ensureAudio()) return;
+        noteOn(detectedMidi, 0.9);
+        var ms = Math.max(450, Math.min(6000, state.duration * state.timeStretch * 1000));
+        setTimeout(function () { noteOff(detectedMidi); }, ms);
+      }
+      document.getElementById("hearOriginalBtn").addEventListener("click", hearOriginal);
+      document.getElementById("hearResynthBtn").addEventListener("click", hearResynthesis);
+
+      function applyAnalysis(fileName, buffer, result) {
+        markCustom("<strong>Your WAV.</strong> " + escapeHtml(fileName) +
+          " resynthesized as 32 sine partials plus a noise residual. A/B it with Hear original, " +
+          "then play it at any pitch: pitch and duration are independent, like the original Acxel.");
+        state.spectrum = result.spectrum.slice();
+        state.ratios = harmonicRatios();
+        state.envelope = result.envelope.slice();
+        state.duration = result.duration;
+        state.partialDecay = 0.35;
+        state.noise = Math.max(0.04, Math.min(0.55, 0.04 + 0.45 * Math.sqrt(result.residual)));
+        state.noiseHz = Math.max(700, Math.min(5200, result.f0 * 7));
+        state.noiseQ = 0.8;
+        state.noiseDecay = result.envelope[BREAKPOINTS - 1] < 0.2 ? 1.8 : 0.25;
+        state.vibrato = 0;
+        state.release = 0.18;
+        state.pitchStart = result.pitchStart;
+        state.pitchEnd = result.pitchEnd;
+        state.presetName = fileName.length > 28 ? fileName.slice(0, 27) + "…" : fileName;
+        document.getElementById("noise").value = Math.round(state.noise * 100);
+        detectedMidi = Math.round(69 + 12 * Math.log(result.f0 / 440) / Math.LN2);
+        state.baseMidi = Math.max(36, Math.min(84, Math.floor(detectedMidi / 12) * 12));
+        buildKeys();
+        originalBuffer = buffer;
+        originalOffset = result.startOffset;
+        originalDuration = result.trimmedDuration;
+        document.getElementById("wavSummaryNote").textContent = "loaded: " + fileName;
+        document.getElementById("hearOriginalBtn").disabled = false;
+        document.getElementById("hearResynthBtn").disabled = false;
+        refreshReadouts();
+        sendFullStateToMidi(true);
+        var cents = Math.round(1200 * Math.log(result.f0 / midiFreq(detectedMidi)) / Math.LN2);
+        var pitchText = result.pitchClear
+          ? "detected " + NOTE_NAMES[((detectedMidi % 12) + 12) % 12] + Math.floor(detectedMidi / 12 - 1) +
+            " (" + Math.round(result.f0) + " Hz" + (cents ? ", " + (cents > 0 ? "+" : "") + cents + " cents" : "") + ")"
+          : "no clear pitch found, playing from middle C";
+        setWavStatus("<strong>" + escapeHtml(fileName) + "</strong> loaded: " +
+          result.trimmedDuration.toFixed(2) + "s, " + pitchText + ", " +
+          result.partialsFound + " partials above the floor." +
+          (result.truncated ? " Only the first 8 seconds were analyzed." : "") +
+          " Play the keys, draw on the Grapher, or capture it as morph A or B.");
+        hearResynthesis();
+      }
+
+      function readFileBuffer(file) {
+        if (file.arrayBuffer) return file.arrayBuffer();
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader();
+          reader.onload = function () { resolve(reader.result); };
+          reader.onerror = function () { reject(reader.error); };
+          reader.readAsArrayBuffer(file);
+        });
+      }
+      function decodeAudio(arrayBuffer) {
+        return new Promise(function (resolve, reject) {
+          var promise;
+          try { promise = ctx.decodeAudioData(arrayBuffer, resolve, reject); }
+          catch (e) { reject(e); return; }
+          if (promise && promise.then) promise.then(resolve, reject);
+        });
+      }
+      function analyzeArrayBuffer(displayName, arrayBuffer) {
+        return decodeAudio(arrayBuffer).then(function (buffer) {
+          var mono = new Float32Array(buffer.length);
+          for (var ch = 0; ch < buffer.numberOfChannels; ch++) {
+            var data = buffer.getChannelData(ch);
+            for (var i = 0; i < buffer.length; i++) mono[i] += data[i] / buffer.numberOfChannels;
+          }
+          var result = analyzeSamples(mono, buffer.sampleRate);
+          if (result.error) { setWavStatus(escapeHtml(result.error), true); return; }
+          applyAnalysis(displayName, buffer, result);
+        });
+      }
+      function loadWavFile(file) {
+        if (!file) return;
+        if (!ensureAudio()) {
+          setWavStatus("WebAudio is not available in this browser, so WAV files cannot be analyzed here.", true);
+          return;
+        }
+        setWavStatus("Analyzing <strong>" + escapeHtml(file.name) + "</strong> …");
+        readFileBuffer(file).then(function (arrayBuffer) {
+          return analyzeArrayBuffer(file.name, arrayBuffer);
+        }).catch(function () {
+          setWavStatus("Could not read <strong>" + escapeHtml(file.name) + "</strong>. " +
+            "Try a WAV exported as PCM, 16 or 24 bit, mono or stereo.", true);
+        });
+      }
+
+      /* built-in samples: 4-second excerpts from the two AI Concert Venue songs */
+      var SAMPLES = [
+        {
+          btnId: "samplePondBtn",
+          displayName: "Music Box Pond (4s excerpt)",
+          file: "music-box-pond-excerpt.wav"
+        },
+        {
+          btnId: "sampleCalmBtn",
+          displayName: "Calm Weather (4s excerpt)",
+          file: "calm-weather-excerpt.wav"
+        }
+      ];
+      function fetchSample(file) {
+        /* same-origin copy beside the deployed page first, hosted copy as fallback */
+        return fetch("samples/" + file).then(function (res) {
+          if (!res.ok) throw new Error("relative sample missing");
+          return res.arrayBuffer();
+        }).catch(function () {
+          return fetch("https://spc-ilab.xyz/mini-acxel/samples/" + file).then(function (res) {
+            if (!res.ok) throw new Error("sample fetch failed");
+            return res.arrayBuffer();
+          });
+        });
+      }
+      function loadSample(sample) {
+        if (!ensureAudio()) {
+          setWavStatus("WebAudio is not available in this browser, so samples cannot be analyzed here.", true);
+          return;
+        }
+        var buttons = SAMPLES.map(function (s) { return document.getElementById(s.btnId); });
+        buttons.forEach(function (b) { b.disabled = true; });
+        setWavStatus("Fetching <strong>" + escapeHtml(sample.displayName) + "</strong> and analyzing it …");
+        fetchSample(sample.file).then(function (arrayBuffer) {
+          return analyzeArrayBuffer(sample.displayName, arrayBuffer);
+        }).catch(function () {
+          setWavStatus("Could not fetch <strong>" + escapeHtml(sample.displayName) + "</strong>. " +
+            "Check the connection and tap the sample again, or load your own WAV above.", true);
+        }).then(function () {
+          buttons.forEach(function (b) { b.disabled = false; });
+        });
+      }
+      SAMPLES.forEach(function (sample) {
+        document.getElementById(sample.btnId).addEventListener("click", function () {
+          loadSample(sample);
+        });
+      });
+
+      var wavPanel = document.getElementById("wavPanel");
+      var wavInput = document.getElementById("wavInput");
+      wavInput.addEventListener("click", function () { ensureAudio(); });
+      wavInput.addEventListener("change", function () {
+        var file = wavInput.files && wavInput.files[0];
+        wavInput.value = "";
+        loadWavFile(file);
+      });
+      ["dragenter", "dragover"].forEach(function (type) {
+        wavPanel.addEventListener(type, function (e) {
+          e.preventDefault();
+          wavPanel.open = true;
+          wavPanel.classList.add("dragging");
+        });
+      });
+      wavPanel.addEventListener("dragleave", function (e) {
+        if (!wavPanel.contains(e.relatedTarget)) wavPanel.classList.remove("dragging");
+      });
+      wavPanel.addEventListener("drop", function (e) {
+        e.preventDefault();
+        wavPanel.classList.remove("dragging");
+        ensureAudio();
+        var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        loadWavFile(file);
+      });
+      window.addEventListener("dragover", function (e) { e.preventDefault(); });
+      window.addEventListener("drop", function (e) { e.preventDefault(); });
+
+      /* ---------------- Web MIDI output: draw here, sound on the FM-1 ----------------
+         CC map, firmware 0.1.5, channel 1: CC20 to 51 partial levels 1 to 32,
+         CC52 to 67 envelope points 1 to 16, CC70 COLOR, CC71 TIME, CC72 MORPH,
+         CC73 NOISE, CC74 GENERATE trigger (value 64 or more) with the seed in
+         CC75 (low 7 bits) and CC76 (high 7 bits) sent before it, CC77 MUTATE
+         trigger, CC78 HOLD (127 on, 0 off). Page notes are sent too, at
+         hardware-key velocity (touch position 88 to 127, computer keys
+         and audition 110 plus), with CC7 and CC11 full on connect, so
+         playing from Chrome is as loud as playing the FM-1 keys.
+         Notes arriving from the FM-1 are never echoed back. */
+      var midiOutput = null;
+      var midiOutputId = "";
+      var midiOutputWantedId = "";
+      var midiOutputChoiceMade = false;
+      var lastSentCC = {};
+      var lastSentAtCC = {};
+      var pendingCC = {};
+      var pendingCCTimer = null;
+      var midiOutSelect = document.getElementById("midiOutSelect");
+      var fm1OnlyCheckbox = document.getElementById("fm1Only");
+
+      function clampCC(value) {
+        return Math.max(0, Math.min(127, Math.round(value)));
+      }
+      function unitToCC(value) {
+        return clampCC(Math.max(0, Math.min(1, value)) * 127);
+      }
+      function bipolarToCC(value) {
+        return clampCC((Math.max(-1, Math.min(1, value)) + 1) / 2 * 127);
+      }
+      function timeToCC() {
+        return bipolarToCC(Math.log(state.timeStretch) / Math.log(5));
+      }
+      function morphToCC() {
+        var el = document.getElementById("morph");
+        return unitToCC(el ? el.value / 100 : 0);
+      }
+      function fm1SoundOnlyActive() {
+        return !!(midiOutput && fm1OnlyCheckbox && fm1OnlyCheckbox.checked);
+      }
+      function applyMasterGain() {
+        if (!master || !ctx) return;
+        var muted = fm1SoundOnlyActive();
+        var target = muted ? 0 :
+          document.getElementById("volume").value / 100 * 0.62;
+        var now = ctx.currentTime;
+        /* Cancel any earlier automation, then ramp to a true zero (not
+           just toward it) so no tail, reverb, or WAV playback leaks. */
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(master.gain.value, now);
+        master.gain.linearRampToValueAtTime(target, now + 0.05);
+        if (muteGain) {
+          muteGain.gain.cancelScheduledValues(now);
+          muteGain.gain.setValueAtTime(muteGain.gain.value, now);
+          muteGain.gain.linearRampToValueAtTime(muted ? 0 : 1, now + 0.05);
+        }
+        if (muted && originalSource) {
+          try { originalSource.stop(); } catch (e) {}
+          originalSource = null;
+        }
+      }
+      var sentMidiNotes = {};
+      function midiVelocity(velocity) {
+        /* Match the FM-1 hardware keys: page notes go out strong,
+           104 to 127, never the quiet default some pages send. */
+        var v = Math.round((velocity || 0.9) * 127);
+        return Math.max(88, Math.min(127, v));
+      }
+      function sendMidiNoteOn(midi, velocity) {
+        if (!midiOutput) return;
+        try { midiOutput.send([0x90, midi, midiVelocity(velocity)]); } catch (e) { return; }
+        sentMidiNotes[midi] = true;
+      }
+      function sendMidiNoteOff(midi) {
+        if (!midiOutput || !sentMidiNotes[midi]) return;
+        delete sentMidiNotes[midi];
+        try { midiOutput.send([0x80, midi, 0]); } catch (e) {}
+      }
+      function allMidiNotesOff() {
+        Object.keys(sentMidiNotes).forEach(function (m) { sendMidiNoteOff(Number(m)); });
+        if (midiOutput) { try { midiOutput.send([0xB0, 123, 0]); } catch (e) {} }
+      }
+      function rawSendCC(cc, value) {
+        try {
+          midiOutput.send([0xB0, cc, value]);
+        } catch (e) {
+          return false;
+        }
+        lastSentCC[cc] = value;
+        lastSentAtCC[cc] = Date.now();
+        return true;
+      }
+      /* Drawing and slider moves dedupe per CC and throttle each CC to
+         about one message per 16 ms, with the last value always sent
+         on a trailing flush, so a fast drag cannot flood the FM-1 and
+         the final position is never lost. Forced sends (triggers, full
+         state on a discrete action) go at once and are never deduped,
+         so tapping GENERATE twice with the same seed still triggers. */
+      function sendCC(cc, value, force) {
+        if (!midiOutput) return false;
+        value = clampCC(value);
+        if (force) {
+          delete pendingCC[cc];
+          return rawSendCC(cc, value);
+        }
+        if (lastSentCC[cc] === value) {
+          delete pendingCC[cc];
+          return false;
+        }
+        if (Date.now() - (lastSentAtCC[cc] || 0) < 16) {
+          pendingCC[cc] = value;
+          if (!pendingCCTimer) pendingCCTimer = setTimeout(flushPendingCC, 18);
+          return false;
+        }
+        delete pendingCC[cc];
+        return rawSendCC(cc, value);
+      }
+      function flushPendingCC() {
+        pendingCCTimer = null;
+        if (!midiOutput) { pendingCC = {}; return; }
+        var now = Date.now(), again = false;
+        Object.keys(pendingCC).forEach(function (key) {
+          var cc = Number(key), value = pendingCC[key];
+          if (lastSentCC[cc] === value) { delete pendingCC[key]; return; }
+          if (now - (lastSentAtCC[cc] || 0) < 16) { again = true; return; }
+          delete pendingCC[key];
+          rawSendCC(cc, value);
+        });
+        if (again && !pendingCCTimer) pendingCCTimer = setTimeout(flushPendingCC, 18);
+      }
+      function sendSpectrumToMidi(force) {
+        if (!midiOutput) return;
+        for (var i = 0; i < PARTIALS; i++) {
+          sendCC(20 + i, unitToCC(state.spectrum[i]), force);
+        }
+      }
+      function sendEnvelopeToMidi(force) {
+        if (!midiOutput) return;
+        for (var i = 0; i < BREAKPOINTS; i++) {
+          sendCC(52 + i, unitToCC(state.envelope[i]), force);
+        }
+      }
+      function sendFullStateToMidi(force) {
+        if (!midiOutput) return;
+        /* Sliders first, MORPH before the partials, so the exact drawn
+           spectrum lands last and the FM-1 matches this screen. */
+        sendCC(70, bipolarToCC(state.color), force);
+        sendCC(71, timeToCC(), force);
+        sendCC(72, morphToCC(), force);
+        sendCC(73, unitToCC(state.noise), force);
+        sendSpectrumToMidi(force);
+        sendEnvelopeToMidi(force);
+      }
+      function setMidiOutput(output) {
+        if (midiOutput && midiOutput !== output) allMidiNotesOff();
+        midiOutput = output || null;
+        midiOutputId = midiOutput ? midiOutput.id : "";
+        lastSentCC = {};
+        lastSentAtCC = {};
+        pendingCC = {};
+        if (midiOutSelect) midiOutSelect.value = midiOutputId;
+        applyMasterGain();
+        if (midiOutput) {
+          sendCC(7, 127, true);    /* channel volume full */
+          sendCC(11, 127, true);   /* expression full */
+          sendFullStateToMidi(true);
+        }
+        refreshMidiStatus();
+      }
+      function populateMidiOutputs() {
+        if (midiOutput && midiOutput.id === "bridge") return;
+        if (!midiOutSelect) return;
+        var outputs = [];
+        if (midiAccess) {
+          midiAccess.outputs.forEach(function (output) {
+            if (output.state === "connected") outputs.push(output);
+          });
+        }
+        midiOutSelect.innerHTML = "";
+        var none = document.createElement("option");
+        none.value = "";
+        none.textContent = outputs.length ? "No MIDI output" : "No MIDI output found";
+        midiOutSelect.appendChild(none);
+        outputs.forEach(function (output) {
+          var opt = document.createElement("option");
+          opt.value = output.id;
+          opt.textContent = output.name || "MIDI output";
+          midiOutSelect.appendChild(opt);
+        });
+        var chosen = null;
+        outputs.forEach(function (output) {
+          if (midiOutputWantedId && output.id === midiOutputWantedId) chosen = output;
+        });
+        if (!chosen && !midiOutputChoiceMade) {
+          outputs.forEach(function (output) {
+            if (!chosen && /FM-1|Acxel/i.test(output.name || "")) chosen = output;
+          });
+          if (chosen) midiOutputWantedId = chosen.id;
+        }
+        if (chosen && (!midiOutput || midiOutput.id !== chosen.id)) {
+          setMidiOutput(chosen);
+        } else if (!chosen && midiOutput) {
+          setMidiOutput(null);
+        } else {
+          midiOutSelect.value = midiOutputId;
+          applyMasterGain();
+        }
+      }
+      if (midiOutSelect) {
+        midiOutSelect.addEventListener("change", function () {
+          midiOutputChoiceMade = true;
+          midiOutputWantedId = midiOutSelect.value;
+          var chosen = null;
+          if (midiAccess && midiOutputWantedId) {
+            midiAccess.outputs.forEach(function (output) {
+              if (output.id === midiOutputWantedId) chosen = output;
+            });
+          }
+          setMidiOutput(chosen);
+        });
+      }
+      if (fm1OnlyCheckbox) {
+        fm1OnlyCheckbox.addEventListener("change", function () {
+          applyMasterGain();
+          refreshMidiStatus();
+        });
+      }
+
+      /* ---------------- iPad bridge: draw here, FM-1 sings ----------------
+         Safari has no Web MIDI, so a small bridge program on the computer
+         with the FM-1 plugged in forwards this page's MIDI over Wi-Fi.
+         When this page is served by the bridge itself (same address, port
+         8765) it connects on its own. ?bridge=192.168.1.50 also works.
+         The bridge looks like a MIDI output, so drawing, GENERATE, MUTATE,
+         HOLD, keys and FM-1 sound only all work exactly as in Chrome. */
+      var bridgeSocket = null;
+      var bridgeBtn = document.getElementById("bridgeBtn");
+      var bridgeIpInput = document.getElementById("bridgeIp");
+      var bridgeStatus = document.getElementById("bridgeStatus");
+      function setBridgeStatus(html) {
+        if (bridgeStatus) bridgeStatus.innerHTML = html;
+      }
+      function connectBridge(ip) {
+        ip = (ip || "").trim();
+        if (!ip) {
+          setBridgeStatus("Type the bridge computer IP first. The bridge window shows it.");
+          return;
+        }
+        if (bridgeSocket) { try { bridgeSocket.close(); } catch (e) {} }
+        setBridgeStatus("Connecting to bridge at <strong>" + escapeHtml(ip) + "</strong> ...");
+        var ws;
+        try { ws = new WebSocket("ws://" + ip + ":8765/ws"); }
+        catch (e) {
+          setBridgeStatus("Could not connect. Check the IP and that the bridge window is open.");
+          return;
+        }
+        bridgeSocket = ws;
+        ws.onopen = function () {
+          var output = {
+            id: "bridge", name: "FM-1 via bridge",
+            send: function (bytes) {
+              if (ws.readyState === 1) {
+                ws.send(JSON.stringify({ midi: Array.prototype.slice.call(bytes) }));
+              }
+            }
+          };
+          if (fm1OnlyCheckbox) fm1OnlyCheckbox.disabled = false;
+          setMidiOutput(output);
+          if (bridgeBtn) { bridgeBtn.textContent = "Bridge connected"; bridgeBtn.classList.add("connected"); }
+          setBridgeStatus("<strong>Bridge connected.</strong> Draw here, tap GENERATE, hold a chord: " +
+            "the sound comes from the FM-1. FM-1 sound only keeps this page muted.");
+        };
+        ws.onmessage = function (e) {
+          try {
+            var msg = JSON.parse(e.data);
+            if (msg && msg.type === "hello" && msg.device) {
+              setBridgeStatus("<strong>Bridge connected</strong> to <strong>" +
+                escapeHtml(msg.device) + "</strong>. Draw here, the FM-1 sings.");
+            }
+          } catch (err) {}
+        };
+        ws.onclose = function () {
+          if (bridgeSocket === ws) bridgeSocket = null;
+          if (midiOutput && midiOutput.id === "bridge") setMidiOutput(null);
+          if (bridgeBtn) { bridgeBtn.textContent = "Connect bridge"; bridgeBtn.classList.remove("connected"); }
+          setBridgeStatus("Bridge disconnected. Check the bridge window is still open, then tap Connect bridge.");
+        };
+        ws.onerror = function () {
+          setBridgeStatus("Bridge connection failed. Same Wi-Fi? Bridge window open? " +
+            "If this page came from the https site, open the bridge address the bridge window shows instead.");
+        };
+      }
+      if (bridgeBtn) {
+        bridgeBtn.addEventListener("click", function () {
+          ensureAudio();
+          connectBridge(bridgeIpInput ? bridgeIpInput.value : "");
+        });
+      }
+      (function autoBridge() {
+        var ip = null;
+        try {
+          var m = /[?&]bridge=([0-9.]+)/.exec(window.location.search || "");
+          if (m) ip = m[1];
+          else if (window.location.port === "8765") ip = window.location.hostname;
+        } catch (e) {}
+        if (ip) {
+          if (bridgeIpInput) bridgeIpInput.value = ip;
+          connectBridge(ip);
+        }
+      })();
+
+      /* ---------------- Web MIDI input: KeyStep, FM-1, any controller ---------------- */
+      var midiAccess = null;
+      var midiHeld = {};        /* notes physically held on the controller */
+      var midiSustained = {};   /* notes released while the sustain pedal is down */
+      var midiPedalDown = false;
+      var midiBtn = document.getElementById("midiBtn");
+      var midiStatus = document.getElementById("midiStatus");
+      var MIDI_UNSUPPORTED =
+        "This browser has no Web MIDI, so MIDI cannot reach this page here, in or out. " +
+        "Safari on iPad is the usual case: use the iPad bridge below, the touch keys here, or open this page in " +
+        "Chrome or Edge on a computer with the FM-1 plugged in by USB " +
+        "(the FM-1 can also pair to that computer over Bluetooth MIDI), tap Connect MIDI, " +
+        "and choose the FM-1 under MIDI output. Then start a sequence on the FM-1, draw " +
+        "here in Chrome, and the sound comes from the FM-1.";
+
+      function midiDeviceNames() {
+        var names = [];
+        if (midiAccess) {
+          midiAccess.inputs.forEach(function (input) {
+            if (input.state === "connected") names.push(input.name || "MIDI device");
+          });
+        }
+        return names;
+      }
+      function refreshMidiStatus() {
+        var names = midiDeviceNames();
+        if (names.length || midiOutput) {
+          midiBtn.textContent = "MIDI connected";
+          midiBtn.classList.add("connected");
+        } else {
+          midiBtn.textContent = "Connect MIDI";
+          midiBtn.classList.remove("connected");
+        }
+        if (!midiAccess) return;
+        var parts = [];
+        if (midiOutput) {
+          parts.push("MIDI output is <strong>" +
+            escapeHtml(midiOutput.name || "MIDI output") +
+            "</strong>. Start a sequence on the FM-1, then draw here in Chrome: " +
+            "the sound comes from the FM-1, and it follows your drawing, the sliders, " +
+            "GENERATE, MUTATE and HOLD. " +
+            (fm1SoundOnlyActive()
+              ? "This page is muted while <strong>FM-1 sound only</strong> is on."
+              : "This page can sound too, because <strong>FM-1 sound only</strong> is off."));
+        } else {
+          parts.push("To hear the FM-1 instead of this page, choose the FM-1 under " +
+            "<strong>MIDI output</strong> above, start a sequence on the FM-1, then draw " +
+            "here in Chrome. The sound will come from the FM-1.");
+        }
+        if (names.length) {
+          parts.push("MIDI input is listening to <strong>" +
+            names.map(escapeHtml).join("</strong>, <strong>") +
+            "</strong>: notes, velocity, pitch bend, sustain pedal, and the mod wheel " +
+            "(it sweeps COLOR) play this page.");
+        } else {
+          parts.push("No MIDI input controller is plugged in yet. A <strong>KeyStep</strong> " +
+            "or <strong>FM-1</strong> by USB, or the FM-1 paired over Bluetooth MIDI, " +
+            "will appear here on its own.");
+        }
+        midiStatus.innerHTML = parts.join(" ");
+      }
+      function attachMidiInputs() {
+        if (!midiAccess) return;
+        midiAccess.inputs.forEach(function (input) { input.onmidimessage = onMidiMessage; });
+        populateMidiOutputs();
+        refreshMidiStatus();
+      }
+      function onMidiMessage(e) {
+        var data = e.data;
+        if (!data || data.length < 2) return;
+        var command = data[0] & 0xf0;
+        var note = data[1], value = data.length > 2 ? data[2] : 0;
+        if (command === 0x90 && value > 0) {
+          midiHeld[note] = true;
+          delete midiSustained[note];
+          noteOn(note, 0.25 + 0.75 * (value / 127), "midi");
+        } else if (command === 0x80 || (command === 0x90 && value === 0)) {
+          delete midiHeld[note];
+          if (midiPedalDown && !state.hold) {
+            midiSustained[note] = true;
+            markKey(note, false);
+          } else {
+            noteOff(note);
+          }
+        } else if (command === 0xe0) {
+          var bend = ((value << 7) | note) - 8192;   /* -8192..8191, two semitones */
+          midiBendCents = Math.abs(bend) < 40 ? 0 : bend / 8192 * 200;
+        } else if (command === 0xb0 && note === 64) {
+          midiPedalDown = value >= 64;
+          if (!midiPedalDown) {
+            Object.keys(midiSustained).forEach(function (m) {
+              if (!midiHeld[m]) noteOff(Number(m));
+            });
+            midiSustained = {};
+          }
+        } else if (command === 0xb0 && note === 1) {
+          state.color = (value / 127) * 2 - 1;
+          document.getElementById("color").value = Math.round(state.color * 100);
+          refreshReadouts();
+          sendCC(70, bipolarToCC(state.color), false);
+        } else if (command === 0xb0 && (note === 120 || note === 123)) {
+          midiHeld = {}; midiSustained = {}; midiPedalDown = false; midiBendCents = 0;
+          voiceList.slice().forEach(function (v) { stopVoice(v); });
+        }
+      }
+      midiBtn.addEventListener("click", function () {
+        ensureAudio();
+        if (!navigator.requestMIDIAccess) {
+          midiStatus.textContent = MIDI_UNSUPPORTED;
+          return;
+        }
+        if (midiAccess) { attachMidiInputs(); return; }
+        midiStatus.textContent = "Asking the browser for MIDI access …";
+        navigator.requestMIDIAccess({ sysex: false }).then(function (access) {
+          midiAccess = access;
+          access.onstatechange = attachMidiInputs;
+          attachMidiInputs();
+        }).catch(function () {
+          midiStatus.textContent =
+            "The browser declined MIDI access. Allow it when Chrome or Edge asks, " +
+            "then tap Connect again. The touch keys keep working either way.";
+        });
+      });
+      if (!navigator.requestMIDIAccess) {
+        midiStatus.textContent = MIDI_UNSUPPORTED;
+        if (midiOutSelect) midiOutSelect.disabled = true;
+        /* FM-1 sound only stays enabled: the iPad bridge uses it. */
+      }
+
+      /* ---------------- init ---------------- */
+      document.querySelectorAll(".preset-btn").forEach(function (b) {
+        b.classList.toggle("active", b.dataset.id === "bell");
+      });
+      document.getElementById("presetDesc").innerHTML = PRESETS[0].desc;
+      buildKeys();
+      refreshReadouts();
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>

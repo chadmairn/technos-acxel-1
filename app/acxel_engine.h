@@ -26,6 +26,8 @@ typedef struct {
 typedef struct {
     int active;
     int releasing;
+    int held;              /* HOLD sustain: envelope parked, no expiry */
+    float env_sustain;     /* parked level, ramped to smoothly */
     float freq;
     float velocity;
     uint32_t phase[ACXEL_PARTIALS];  /* wraps by itself, no branch */
@@ -85,6 +87,10 @@ void acxel_note_on(AcxelEngine *e, const AcxelPreset *preset, float freq, float 
 void acxel_note_off_all(AcxelEngine *e);
 /* Release voices at freq: fade out fast, no click. */
 void acxel_note_off(AcxelEngine *e, float freq);
+/* HOLD sustain (0.1.6): park voices at freq where they are. Envelope
+   position and partial decay freeze, level ramps gently to a sustain
+   band, voice never expires while held. Release via acxel_note_off. */
+void acxel_voice_hold(AcxelEngine *e, float freq, int on);
 /* Recompute phase increments and band factors of sounding voices after
    ratio or beating edits. Phase itself is kept, so no click. */
 void acxel_refresh(AcxelEngine *e);
